@@ -155,9 +155,9 @@ npm run check
 1. `node --check` passes on all JS files
 2. Zero external runtime URLs in source files
 3. `.nojekyll` exists and is 0 bytes
-4. Zero `/Users/` paths in tracked files
+4. Zero absolute user home directory paths in tracked files
 5. Zero em dashes or en dashes in `README.md` and `DEVPOST_SUBMISSION_PACK.md`
-6. Zero `Math.random()` in engine, tests, and app code
+6. Zero `Math.random()` calls in engine and app code
 7. Git commit message has no AI trailers
 
 ## Project Structure

@@ -117,7 +117,7 @@ This is the defining property of symplectic integrators, made visible.
 - **200 deterministic unit tests** via Node built-in `node --test`
 - **Zero external test dependencies**
 - Tests cover: Fourier decay accuracy, Neumann conservation, CFL enforcement, leapfrog symmetry, energy boundedness, angular momentum conservation, convergence order estimation, export format validation
-- `scripts/check.js` verifies: syntax, zero external URLs, zero `/Users/` paths, zero em/en dashes in docs, zero `Math.random()`, `.nojekyll` compliance, clean git commit messages
+- `scripts/check.js` verifies: syntax, zero external URLs, zero absolute user home paths, zero em/en dashes in docs, zero `Math.random()` calls, `.nojekyll` compliance, clean git commit messages
 
 ---
 
