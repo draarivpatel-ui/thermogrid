@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ThermoGrid - Computational Physics Workbench</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-icon">TG</span>
+      <div>
+        <h1>ThermoGrid</h1>
+        <span class="tagline">2D Heat/Diffusion PDE &amp; Symplectic N-Body Workbench</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="demo-btn" class="btn btn-accent" title="Run guided demo">Guided Demo</button>
+      <button id="theme-toggle" class="btn btn-icon" title="Toggle theme">
+        <span id="theme-icon">Light</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tab-bar">
+    <button class="tab active" data-tab="heat">2D Heat PDE</button>
+    <button class="tab" data-tab="wave">2D Wave PDE</button>
+    <button class="tab" data-tab="nbody">Symplectic N-Body</button>
+    <button class="tab" data-tab="convergence">Convergence Lab</button>
+  </nav>
+
+  <main class="content">
+
+    <!-- ========== HEAT PDE TAB ========== -->
+    <section id="tab-heat" class="tab-panel active">
+      <div class="panel-grid">
+        <div class="controls-column">
+          <div class="card">
+            <h2>Heat Equation Solver</h2>
+            <p class="card-subtitle">u_t = alpha * (u_xx + u_yy)</p>
+
+            <div class="preset-row">
+              <label>Preset</label>
+              <select id="heat-preset">
+                <option value="custom">Custom</option>
+                <option value="cpu-die-hotspot">CPU Die Thermal Hotspot</option>
+                <option value="fourier-eigenmode">2D Fourier Eigenmode Benchmark</option>
+              </select>
+            </div>
+
+            <div class="param-grid">
+              <div class="param">
+                <label>Grid Nx</label>
+                <input type="number" id="heat-nx" value="60" min="10" max="200">
+              </div>
+              <div class="param">
+                <label>Grid Ny</label>
+                <input type="number" id="heat-ny" value="60" min="10" max="200">
+              </div>
+              <div class="param">
+                <label>Alpha</label>
+                <input type="number" id="heat-alpha" value="0.1" step="0.01" min="0.001">
+              </div>
+              <div class="param">
+                <label>dt</label>
+                <input type="number" id="heat-dt" value="0.0005" step="0.0001" min="0.00001">
+              </div>
+              <div class="param">
+                <label>Boundary</label>
+                <select id="heat-boundary">
+                  <option value="dirichlet">Dirichlet</option>
+                  <option value="neumann">Neumann (insulated)</option>
+                </select>
+              </div>
+              <div class="param">
+                <label>Method</label>
+                <select id="heat-method">
+                  <option value="ftcs">FTCS Explicit</option>
+                  <option value="adi">ADI Implicit</option>
+                  <option value="steady">Gauss-Seidel Steady</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="stability-badge" id="heat-stability">
+              <span class="badge-label">CFL r =</span>
+              <span class="badge-value" id="heat-r-value">--</span>
+              <span class="badge-status" id="heat-r-status">--</span>
+            </div>
+
+            <div class="button-row">
+              <button id="heat-init" class="btn">Initialize</button>
+              <button id="heat-step" class="btn">Step</button>
+              <button id="heat-run" class="btn btn-accent">Run 100</button>
+              <button id="heat-reset" class="btn">Reset</button>
+            </div>
+          </div>
+
+          <div class="card telemetry-card">
+            <h3>Telemetry</h3>
+            <div class="telemetry-grid">
+              <div class="telemetry-item">
+                <span class="t-label">Time</span>
+                <span class="t-value" id="heat-time">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Steps</span>
+                <span class="t-value" id="heat-steps">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Total Heat</span>
+                <span class="t-value" id="heat-total">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">L2 Norm</span>
+                <span class="t-value" id="heat-l2">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Min / Max</span>
+                <span class="t-value" id="heat-minmax">0 / 0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Fourier L2 Err</span>
+                <span class="t-value" id="heat-fourier-err">N/A</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Export</h3>
+            <div class="button-row">
+              <button id="heat-export-csv" class="btn btn-small">CSV</button>
+              <button id="heat-export-json" class="btn btn-small">JSON</button>
+              <button id="heat-export-report" class="btn btn-small">Report</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="viz-column">
+          <div class="card viz-card">
+            <h3>Temperature Field</h3>
+            <canvas id="heat-canvas" width="520" height="520"></canvas>
+            <div class="colormap-row">
+              <label>Colormap</label>
+              <select id="heat-colormap">
+                <option value="viridis">Viridis</option>
+                <option value="inferno">Inferno</option>
+                <option value="coolwarm">Cool-Warm</option>
+                <option value="grayscale">Grayscale</option>
+              </select>
+            </div>
+          </div>
+          <div class="card viz-card">
+            <h3>Error / Energy Plot</h3>
+            <svg id="heat-plot" width="520" height="200"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== WAVE PDE TAB ========== -->
+    <section id="tab-wave" class="tab-panel">
+      <div class="panel-grid">
+        <div class="controls-column">
+          <div class="card">
+            <h2>Wave Equation Solver</h2>
+            <p class="card-subtitle">u_tt = c^2 * (u_xx + u_yy)</p>
+
+            <div class="preset-row">
+              <label>Preset</label>
+              <select id="wave-preset">
+                <option value="custom">Custom</option>
+                <option value="double-slit">Double-Slit Interference</option>
+              </select>
+            </div>
+
+            <div class="param-grid">
+              <div class="param">
+                <label>Grid Nx</label>
+                <input type="number" id="wave-nx" value="120" min="20" max="300">
+              </div>
+              <div class="param">
+                <label>Grid Ny</label>
+                <input type="number" id="wave-ny" value="120" min="20" max="300">
+              </div>
+              <div class="param">
+                <label>Wave speed c</label>
+                <input type="number" id="wave-c" value="1.0" step="0.1" min="0.1">
+              </div>
+              <div class="param">
+                <label>dt</label>
+                <input type="number" id="wave-dt" value="0.005" step="0.001" min="0.0001">
+              </div>
+              <div class="param">
+                <label>Boundary</label>
+                <select id="wave-boundary">
+                  <option value="absorbing">Absorbing (Mur)</option>
+                  <option value="reflective">Reflective</option>
+                </select>
+              </div>
+              <div class="param">
+                <label>Initial</label>
+                <select id="wave-initial">
+                  <option value="gaussian">Gaussian Pulse</option>
+                  <option value="doubleslit">Double Slit</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="stability-badge" id="wave-stability">
+              <span class="badge-label">CFL C =</span>
+              <span class="badge-value" id="wave-cfl-value">--</span>
+              <span class="badge-status" id="wave-cfl-status">--</span>
+            </div>
+
+            <div class="button-row">
+              <button id="wave-init" class="btn">Initialize</button>
+              <button id="wave-step" class="btn">Step</button>
+              <button id="wave-run" class="btn btn-accent">Run 50</button>
+              <button id="wave-reset" class="btn">Reset</button>
+            </div>
+          </div>
+
+          <div class="card telemetry-card">
+            <h3>Telemetry</h3>
+            <div class="telemetry-grid">
+              <div class="telemetry-item">
+                <span class="t-label">Time</span>
+                <span class="t-value" id="wave-time">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Steps</span>
+                <span class="t-value" id="wave-steps">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Energy</span>
+                <span class="t-value" id="wave-energy">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Energy Drift</span>
+                <span class="t-value" id="wave-drift">0</span>
+              </div>
+              <div class="telemetry-item">
+                <span class="t-label">Max |u|</span>
+                <span class="t-value" id="wave-max">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Export</h3>
+            <div class="button-row">
+              <button id="wave-export-csv" class="btn btn-small">CSV</button>
+              <button id="wave-export-json" class="btn btn-small">JSON</button>
+              <button id="wave-export-report" class="btn btn-small">Report</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="viz-column">
+          <div class="card viz-card">
+            <h3>Wave Field</h3>
+            <canvas id="wave-canvas" width="520" height="520"></canvas>
+            <div class="colormap-row">
+              <label>Colormap</label>
+              <select id="wave-colormap">
+                <option value="viridis">Viridis</option>
+                <option value="inferno">Inferno</option>
+                <option value="coolwarm">Cool-Warm</option>
+                <option value="grayscale">Grayscale</option>
+              </select>
+            </div>
+          </div>
+          <div class="card viz-card">
+            <h3>Energy Conservation</h3>
+            <svg id="wave-plot" width="520" height="200"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== N-BODY TAB ========== -->
+    <section id="tab-nbody" class="tab-panel">
+      <div class="panel-grid">
+        <div class="controls-column">
+          <div class="card">
+            <h2>Symplectic N-Body Integrator</h2>
+            <p class="card-subtitle">E(t) = K + U,  L_z conservation</p>
+
+            <div class="preset-row">
+              <label>System</label>
+              <select id="nbody-system">
+                <option value="kepler-circular">Kepler Circular</option>
+                <option value="kepler-eccentric">Kepler Eccentric (e=0.5)</option>
+                <option value="figure8">Figure-8 Three-Body</option>
+                <option value="sun-earth-jupiter">Sun-Earth-Jupiter</option>
+              </select>
+            </div>
+
+            <div class="param-grid">
+              <div class="param">
+                <label>dt</label>
+                <input type="number" id="nbody-dt" value="0.001" step="0.0001" min="0.00001">
+              </div>
+              <div class="param">
+                <label>Steps</label>
+                <input type="number" id="nbody-steps" value="5000" min="100" max="100000">
+              </div>
+            </div>
+
+            <div class="method-toggles">
+              <label class="method-toggle">
+                <input type="checkbox" id="method-euler" checked>
+                <span class="method-name euler">Forward Euler</span>
+              </label>
+              <label class="method-toggle">
+                <input type="checkbox" id="method-rk4" checked>
+                <span class="method-name rk4">Classic RK4</span>
+              </label>
+              <label class="method-toggle">
+                <input type="checkbox" id="method-verlet" checked>
+                <span class="method-name verlet">Velocity Verlet</span>
+              </label>
+            </div>
+
+            <div class="button-row">
+              <button id="nbody-run" class="btn btn-accent">Run Comparison</button>
+              <button id="nbody-reset" class="btn">Reset</button>
+            </div>
+          </div>
+
+          <div class="card telemetry-card">
+            <h3>Energy Drift Comparison</h3>
+            <table class="drift-table">
+              <thead>
+                <tr><th>Method</th><th>Final |dE/E0|</th><th>Max |dE/E0|</th><th>|dLz/Lz0|</th></tr>
+              </thead>
+              <tbody id="nbody-drift-body">
+                <tr><td colspan="4" class="dim">Run comparison to see results</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3>Export</h3>
+            <div class="button-row">
+              <button id="nbody-export-csv" class="btn btn-small">CSV</button>
+              <button id="nbody-export-json" class="btn btn-small">JSON</button>
+              <button id="nbody-export-report" class="btn btn-small">Report</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="viz-column">
+          <div class="card viz-card">
+            <h3>Orbital Trajectories</h3>
+            <canvas id="nbody-canvas" width="520" height="520"></canvas>
+            <div class="legend-row" id="nbody-legend"></div>
+          </div>
+          <div class="card viz-card">
+            <h3>Energy Drift Over Time</h3>
+            <svg id="nbody-plot" width="520" height="200"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== CONVERGENCE TAB ========== -->
+    <section id="tab-convergence" class="tab-panel">
+      <div class="panel-grid">
+        <div class="controls-column">
+          <div class="card">
+            <h2>Convergence &amp; Error Order Analyzer</h2>
+            <p class="card-subtitle">p = log(e_h / e_{h/2}) / log(2)</p>
+
+            <div class="preset-row">
+              <label>Study</label>
+              <select id="conv-study">
+                <option value="heat">Heat FTCS (expect O(h^2))</option>
+                <option value="nbody-euler">N-Body Euler (expect O(h))</option>
+                <option value="nbody-verlet">N-Body Verlet (expect O(h^2))</option>
+                <option value="nbody-rk4">N-Body RK4 (expect O(h^4))</option>
+              </select>
+            </div>
+
+            <div class="param-grid">
+              <div class="param">
+                <label>Levels</label>
+                <input type="number" id="conv-levels" value="4" min="2" max="6">
+              </div>
+              <div class="param">
+                <label>Final time</label>
+                <input type="number" id="conv-time" value="0.1" step="0.05" min="0.01">
+              </div>
+            </div>
+
+            <div class="button-row">
+              <button id="conv-run" class="btn btn-accent">Run Study</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Results</h3>
+            <div id="conv-results" class="conv-results">
+              <p class="dim">Run a convergence study to see results.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="viz-column">
+          <div class="card viz-card">
+            <h3>Error vs Grid Spacing (log-log)</h3>
+            <svg id="conv-plot" width="520" height="400"></svg>
+          </div>
+          <div class="card viz-card">
+            <h3>Observed Order of Accuracy</h3>
+            <svg id="conv-order-plot" width="520" height="200"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <span>ThermoGrid v1.0.0 | Offline-First | Zero CDN | Deterministic</span>
+    <span id="footer-status">Ready</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
