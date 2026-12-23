@@ -106,15 +106,57 @@ describe('Wave2D initial conditions', () => {
     const w = new Wave2D({ nx: 80, ny: 80, lx: 2, ly: 2 });
     w.setDoubleSlit(0.4, 0.1, 1.0, 0.8);
     const field = w.getField();
-    // Just behind the wall at a slit location should be nonzero
-    // Wall at x=0.8, slits at y = 1.0 +/- 0.2
-    // Grid: dx = 2/79, so x=0.8 is at i = 0.8/dx = 31.6 ~ 32
-    // Slit at y=0.8: j = 0.8/dy = 31.6 ~ 32
     let foundNonzero = false;
     for (let k = 0; k < field.data.length; k++) {
       if (Math.abs(field.data[k]) > 0.01) { foundNonzero = true; break; }
     }
     assert.ok(foundNonzero, 'double-slit should have nonzero field');
+  });
+
+  test('setDoubleSlit creates a persistent wall mask', () => {
+    const w = new Wave2D({ nx: 120, ny: 120, lx: 2, ly: 2 });
+    w.setDoubleSlit(0.4, 0.1, 1.0, 0.8);
+    assert.ok(w.wallMask !== null, 'wallMask should be set after setDoubleSlit');
+    let wallCells = 0;
+    for (let k = 0; k < w.wallMask.length; k++) {
+      if (w.wallMask[k] === 1) wallCells++;
+    }
+    assert.ok(wallCells > 0, 'wall mask should have barrier cells');
+  });
+
+  test('wall cells remain zero after stepping (barrier is persistent)', () => {
+    const w = new Wave2D({ nx: 120, ny: 120, lx: 2, ly: 2, c: 1.0, dt: 0.005, boundary: 'absorbing' });
+    w.setDoubleSlit(0.4, 0.1, 1.0, 0.8);
+    w.run(100);
+    // Every wall-mask cell must be exactly zero in the current field
+    for (let k = 0; k < w.wallMask.length; k++) {
+      if (w.wallMask[k] === 1) {
+        assert.equal(w.uCurr.data[k], 0, `wall cell ${k} should be zero after stepping`);
+      }
+    }
+  });
+
+  test('diffracted wave energy appears behind the slits', () => {
+    const w = new Wave2D({ nx: 120, ny: 120, lx: 2, ly: 2, c: 1.0, dt: 0.005, boundary: 'absorbing' });
+    w.setDoubleSlit(0.4, 0.1, 1.0, 0.8);
+    w.run(200);
+    // Sum absolute field values in the region behind the wall (right side)
+    const wallI = Math.round(0.8 / w.dx);
+    let energyBehind = 0;
+    for (let j = 1; j < w.ny - 1; j++) {
+      for (let i = wallI + 3; i < w.nx - 1; i++) {
+        energyBehind += Math.abs(w.uCurr.data[j * w.nx + i]);
+      }
+    }
+    assert.ok(energyBehind > 0.01, `diffracted energy behind wall ${energyBehind} should be significant`);
+  });
+
+  test('setGaussianPulse clears any prior wall mask', () => {
+    const w = new Wave2D({ nx: 80, ny: 80, lx: 2, ly: 2 });
+    w.setDoubleSlit(0.4, 0.1, 1.0, 0.8);
+    assert.ok(w.wallMask !== null);
+    w.setGaussianPulse(1.0, 1.0, 0.1, 1.0);
+    assert.ok(w.wallMask === null, 'wallMask should be cleared by setGaussianPulse');
   });
 });
 

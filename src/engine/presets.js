@@ -117,21 +117,23 @@ export const SYMPLECTIC_DRIFT_AUDIT = {
   name: 'Kepler vs Figure-8 Symplectic Drift Audit',
   description:
     'Side-by-side comparison of Forward Euler, RK4, and Velocity Verlet ' +
-    'on Kepler two-body and Figure-8 three-body orbits. Tracks relative ' +
-    'energy drift and angular momentum conservation over long horizons ' +
-    'to demonstrate why symplectic integrators excel.',
+    'on an eccentric Kepler orbit (e=0.6). Tracks relative energy drift ' +
+    'over ~19 orbits to demonstrate why symplectic integrators excel: ' +
+    'Verlet bounds energy error while Euler grows without bound and RK4 ' +
+    'slowly dissipates.',
   engine: 'nbody',
   config: {
-    dt: 0.001,
-    steps: 10000,
-    systems: ['kepler-circular', 'kepler-eccentric', 'figure8'],
+    dt: 0.01,
+    steps: 12000,
+    systems: ['kepler-eccentric'],
     methods: ['euler', 'rk4', 'verlet'],
   },
   notes:
     'Velocity Verlet (symplectic) bounds energy error over exponentially long ' +
     'timescales, while Forward Euler drifts systematically and RK4, despite ' +
-    'higher order, slowly dissipates energy. Angular momentum L_z is exactly ' +
-    'conserved by all three for central forces, but energy behavior differs.',
+    'higher order, slowly dissipates energy. For central forces, angular ' +
+    'momentum L_z is best conserved by Verlet and RK4; Euler accumulates ' +
+    'noticeable L_z drift on eccentric orbits.',
 };
 
 // ---------------------------------------------------------------------------

@@ -326,6 +326,35 @@ describe('presets', () => {
     assert.ok(solver.maxValue() > 0);
   });
 
+  test('CPU die preset is FTCS-stable with its own lx/ly (2x2 domain)', () => {
+    // Regression test: the CPU die preset uses lx=2, ly=2. When lx/ly are
+    // correctly passed to Heat2D, r = alpha*dt*(1/dx^2 + 1/dy^2) <= 0.5.
+    // With hardcoded 1x1 domain, r > 0.5 and FTCS throws.
+    const solver = new Heat2D(CPU_DIE_HOTSPOT.config);
+    assert.ok(solver.stable, `CPU die preset should be stable, r=${solver.r}`);
+    assert.ok(solver.r <= 0.5, `r=${solver.r} should be <= 0.5`);
+    CPU_DIE_HOTSPOT.setup(solver);
+    // Should not throw
+    solver.stepFTCS();
+    assert.equal(solver.stepCount, 1);
+  });
+
+  test('CPU die hotspot is centered in the 2x2 domain', () => {
+    // The hotspot is at (1.0, 1.0), which is the center of a 2x2 domain.
+    const solver = new Heat2D(CPU_DIE_HOTSPOT.config);
+    CPU_DIE_HOTSPOT.setup(solver);
+    const centerI = Math.round(1.0 / solver.dx);
+    const centerJ = Math.round(1.0 / solver.dy);
+    const centerVal = solver.grid.data[centerJ * solver.nx + centerI];
+    assert.ok(centerVal > 50, `hotspot center value ${centerVal} should be large`);
+  });
+
+  test('symplectic drift audit preset uses eccentric orbit config', () => {
+    assert.equal(SYMPLECTIC_DRIFT_AUDIT.config.systems[0], 'kepler-eccentric');
+    assert.ok(SYMPLECTIC_DRIFT_AUDIT.config.dt >= 0.005, 'dt should be large enough to show drift');
+    assert.ok(SYMPLECTIC_DRIFT_AUDIT.config.steps >= 5000, 'should run enough steps for visible drift');
+  });
+
   test('Fourier preset setup function runs', () => {
     const solver = new Heat2D(FOURIER_EIGENMODE.config);
     FOURIER_EIGENMODE.setup(solver);

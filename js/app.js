@@ -157,7 +157,7 @@ function plotLineChart(svg, series, opts = {}) {
   clearSVG(svg);
   const W = svg.width.baseVal.value;
   const H = svg.height.baseVal.value;
-  const pad = { top: 20, right: 20, bottom: 30, left: 60 };
+  const pad = { top: 20, right: 20, bottom: 42, left: 72 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
@@ -165,10 +165,19 @@ function plotLineChart(svg, series, opts = {}) {
   const textColor = cs.getPropertyValue('--text-secondary').trim();
   const gridColor = cs.getPropertyValue('--border').trim();
 
-  // Find data ranges
+  const logY = opts.logY ?? false;
+  const logX = opts.logX ?? false;
+  const LOG_FLOOR = 1e-16;
+
+  // Find data ranges. For log scales, skip exact-zero and negative points
+  // entirely rather than clamping them to 1e-300 (which crushes the plot
+  // across hundreds of decades).
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   for (const s of series) {
     for (const pt of s.points) {
+      const xOk = logX ? pt.x > 0 : true;
+      const yOk = logY ? pt.y > 0 : true;
+      if (!xOk || !yOk) continue;
       if (pt.x < xMin) xMin = pt.x;
       if (pt.x > xMax) xMax = pt.x;
       if (pt.y < yMin) yMin = pt.y;
@@ -176,26 +185,48 @@ function plotLineChart(svg, series, opts = {}) {
     }
   }
   if (xMin === Infinity) { xMin = 0; xMax = 1; yMin = 0; yMax = 1; }
-  if (xMin === xMax) xMax = xMin + 1;
-  if (yMin === yMax) { yMin -= 0.5; yMax += 0.5; }
+  if (xMin === xMax) { if (logX) { xMin /= 2; xMax *= 2; } else { xMax = xMin + 1; } }
+  if (yMin === yMax) { if (logY) { yMin /= 2; yMax *= 2; } else { yMin -= 0.5; yMax += 0.5; } }
 
-  // Log scale option
-  const logY = opts.logY ?? false;
+  // Apply log transforms with a sensible floor near float64 epsilon
+  if (logX) {
+    xMin = Math.log10(Math.max(xMin, LOG_FLOOR));
+    xMax = Math.log10(Math.max(xMax, LOG_FLOOR));
+    if (xMin === xMax) { xMin -= 1; xMax += 1; }
+  }
   if (logY) {
-    yMin = Math.log10(Math.max(yMin, 1e-300));
-    yMax = Math.log10(Math.max(yMax, 1e-300));
+    yMin = Math.log10(Math.max(yMin, LOG_FLOOR));
+    yMax = Math.log10(Math.max(yMax, LOG_FLOOR));
     if (yMin === yMax) { yMin -= 1; yMax += 1; }
   }
 
-  const xScale = (x) => pad.left + ((x - xMin) / (xMax - xMin)) * plotW;
+  const xScale = (x) => {
+    const v = logX ? Math.log10(Math.max(x, LOG_FLOOR)) : x;
+    return pad.left + ((v - xMin) / (xMax - xMin)) * plotW;
+  };
   const yScale = (y) => {
-    const v = logY ? Math.log10(Math.max(y, 1e-300)) : y;
+    const v = logY ? Math.log10(Math.max(y, LOG_FLOOR)) : y;
     return pad.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
   };
 
-  // Grid lines
-  for (let i = 0; i <= 4; i++) {
-    const y = pad.top + (i / 4) * plotH;
+  // Format a numeric tick label compactly
+  const fmtTick = (v, isLog) => {
+    if (isLog) {
+      const exp = Math.round(v);
+      if (exp === 0) return '1';
+      return `1e${exp}`;
+    }
+    const abs = Math.abs(v);
+    if (abs === 0) return '0';
+    if (abs >= 1000 || abs < 0.01) return v.toExponential(1);
+    return v.toPrecision(3);
+  };
+
+  // Grid lines + numeric tick labels on Y axis
+  const yTickCount = 5;
+  for (let i = 0; i <= yTickCount; i++) {
+    const frac = i / yTickCount;
+    const y = pad.top + frac * plotH;
     const line = document.createElementNS(SVG_NS, 'line');
     line.setAttribute('x1', pad.left);
     line.setAttribute('y1', y);
@@ -204,12 +235,51 @@ function plotLineChart(svg, series, opts = {}) {
     line.setAttribute('stroke', gridColor);
     line.setAttribute('stroke-width', '0.5');
     svg.appendChild(line);
+
+    // Y tick label: value at this gridline
+    const logVal = yMax - frac * (yMax - yMin);
+    const displayVal = logY ? Math.pow(10, logVal) : logVal;
+    const tick = document.createElementNS(SVG_NS, 'text');
+    tick.setAttribute('x', pad.left - 6);
+    tick.setAttribute('y', y + 3);
+    tick.setAttribute('fill', textColor);
+    tick.setAttribute('font-size', '9');
+    tick.setAttribute('font-family', 'monospace');
+    tick.setAttribute('text-anchor', 'end');
+    tick.textContent = logY ? fmtTick(logVal, true) : fmtTick(displayVal, false);
+    svg.appendChild(tick);
   }
 
-  // Axes labels
+  // Grid lines + numeric tick labels on X axis
+  const xTickCount = 5;
+  for (let i = 0; i <= xTickCount; i++) {
+    const frac = i / xTickCount;
+    const x = pad.left + frac * plotW;
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', x);
+    line.setAttribute('y1', pad.top);
+    line.setAttribute('x2', x);
+    line.setAttribute('y2', pad.top + plotH);
+    line.setAttribute('stroke', gridColor);
+    line.setAttribute('stroke-width', '0.5');
+    svg.appendChild(line);
+
+    const logVal = xMin + frac * (xMax - xMin);
+    const tick = document.createElementNS(SVG_NS, 'text');
+    tick.setAttribute('x', x);
+    tick.setAttribute('y', pad.top + plotH + 14);
+    tick.setAttribute('fill', textColor);
+    tick.setAttribute('font-size', '9');
+    tick.setAttribute('font-family', 'monospace');
+    tick.setAttribute('text-anchor', 'middle');
+    tick.textContent = logX ? fmtTick(logVal, true) : fmtTick(logVal, false);
+    svg.appendChild(tick);
+  }
+
+  // Axis titles
   const xLabel = document.createElementNS(SVG_NS, 'text');
   xLabel.setAttribute('x', W / 2);
-  xLabel.setAttribute('y', H - 5);
+  xLabel.setAttribute('y', H - 4);
   xLabel.setAttribute('fill', textColor);
   xLabel.setAttribute('font-size', '11');
   xLabel.setAttribute('font-family', 'monospace');
@@ -218,21 +288,26 @@ function plotLineChart(svg, series, opts = {}) {
   svg.appendChild(xLabel);
 
   const yLabel = document.createElementNS(SVG_NS, 'text');
-  yLabel.setAttribute('x', 15);
+  yLabel.setAttribute('x', 14);
   yLabel.setAttribute('y', H / 2);
   yLabel.setAttribute('fill', textColor);
   yLabel.setAttribute('font-size', '11');
   yLabel.setAttribute('font-family', 'monospace');
   yLabel.setAttribute('text-anchor', 'middle');
-  yLabel.setAttribute('transform', `rotate(-90, 15, ${H / 2})`);
+  yLabel.setAttribute('transform', `rotate(-90, 14, ${H / 2})`);
   yLabel.textContent = opts.yLabel || 'y';
   svg.appendChild(yLabel);
 
-  // Plot each series
+  // Plot each series (skip points invalid for the active log scales)
   for (const s of series) {
-    if (s.points.length === 0) continue;
+    const validPts = s.points.filter((p) => {
+      if (logX && p.x <= 0) return false;
+      if (logY && p.y <= 0) return false;
+      return true;
+    });
+    if (validPts.length === 0) continue;
     const path = document.createElementNS(SVG_NS, 'polyline');
-    const pts = s.points.map((p) => `${xScale(p.x)},${yScale(p.y)}`).join(' ');
+    const pts = validPts.map((p) => `${xScale(p.x)},${yScale(p.y)}`).join(' ');
     path.setAttribute('points', pts);
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', s.color);
@@ -317,6 +392,7 @@ const heatState = {
   solver: null,
   errorHistory: [],
   running: false,
+  isFourierIC: false,
 };
 
 function initHeatTab() {
@@ -326,8 +402,8 @@ function initHeatTab() {
     return {
       nx: parseInt($('heat-nx').value, 10),
       ny: parseInt($('heat-ny').value, 10),
-      lx: 1.0,
-      ly: 1.0,
+      lx: parseFloat($('heat-lx').value),
+      ly: parseFloat($('heat-ly').value),
       alpha: parseFloat($('heat-alpha').value),
       dt: parseFloat($('heat-dt').value),
       boundary: $('heat-boundary').value,
@@ -356,11 +432,15 @@ function initHeatTab() {
     $('heat-total').textContent = s.totalHeat().toExponential(4);
     $('heat-l2').textContent = s.l2Norm().toExponential(4);
     $('heat-minmax').textContent = `${s.minValue().toFixed(4)} / ${s.maxValue().toFixed(4)}`;
-    try {
-      const ferr = s.fourierError(1.0);
-      $('heat-fourier-err').textContent = ferr.l2.toExponential(4);
-    } catch {
-      $('heat-fourier-err').textContent = 'N/A';
+    if (heatState.isFourierIC) {
+      try {
+        const ferr = s.fourierError(1.0);
+        $('heat-fourier-err').textContent = ferr.l2.toExponential(4);
+      } catch {
+        $('heat-fourier-err').textContent = 'N/A (non-Fourier IC)';
+      }
+    } else {
+      $('heat-fourier-err').textContent = 'N/A (non-Fourier IC)';
     }
   }
 
@@ -394,9 +474,13 @@ function initHeatTab() {
 
     const solver = new Heat2D(cfg);
 
+    heatState.isFourierIC = false;
     if (presetId !== 'custom') {
       const preset = getPreset(presetId);
-      if (preset && preset.setup) preset.setup(solver);
+      if (preset && preset.setup) {
+        preset.setup(solver);
+        heatState.isFourierIC = presetId === 'fourier-eigenmode';
+      }
     } else {
       // Default: Gaussian hotspot in center
       solver.setGaussianHotspot(cfg.lx / 2, cfg.ly / 2, 0.1, 1.0);
@@ -410,11 +494,13 @@ function initHeatTab() {
       setStatus(`Steady-state solved in ${result.iterations} iterations, residual=${result.residual.toExponential(3)}`);
     }
 
-    // Record initial error
-    try {
-      const ferr = solver.fourierError(1.0);
-      heatState.errorHistory.push({ time: 0, l2: ferr.l2, linf: ferr.linf });
-    } catch { /* not Fourier */ }
+    // Record initial error only for Fourier ICs
+    if (heatState.isFourierIC) {
+      try {
+        const ferr = solver.fourierError(1.0);
+        heatState.errorHistory.push({ time: 0, l2: ferr.l2, linf: ferr.linf });
+      } catch { /* not Fourier */ }
+    }
 
     updateStabilityBadge();
     render();
@@ -431,10 +517,12 @@ function initHeatTab() {
         else if (method === 'adi') s.stepADI();
         else return; // steady-state doesn't step
       }
-      try {
-        const ferr = s.fourierError(1.0);
-        heatState.errorHistory.push({ time: s.time, l2: ferr.l2, linf: ferr.linf });
-      } catch { /* not Fourier */ }
+      if (heatState.isFourierIC) {
+        try {
+          const ferr = s.fourierError(1.0);
+          heatState.errorHistory.push({ time: s.time, l2: ferr.l2, linf: ferr.linf });
+        } catch { /* not Fourier */ }
+      }
       render();
       setStatus(`Stepped to t=${s.time.toExponential(4)}`);
     } catch (err) {
@@ -449,7 +537,7 @@ function initHeatTab() {
   $('heat-reset').addEventListener('click', initSolver);
   $('heat-colormap').addEventListener('change', render);
 
-  for (const id of ['heat-nx', 'heat-ny', 'heat-alpha', 'heat-dt']) {
+  for (const id of ['heat-nx', 'heat-ny', 'heat-lx', 'heat-ly', 'heat-alpha', 'heat-dt']) {
     $(id).addEventListener('input', updateStabilityBadge);
   }
 
@@ -460,6 +548,8 @@ function initHeatTab() {
       if (preset) {
         $('heat-nx').value = preset.config.nx;
         $('heat-ny').value = preset.config.ny;
+        $('heat-lx').value = preset.config.lx ?? 1.0;
+        $('heat-ly').value = preset.config.ly ?? 1.0;
         $('heat-alpha').value = preset.config.alpha;
         $('heat-dt').value = preset.config.dt;
         $('heat-boundary').value = preset.config.boundary;
@@ -668,10 +758,10 @@ function initNbodyTab() {
     const sysId = $('nbody-system').value;
     switch (sysId) {
       case 'kepler-circular': return () => makeKeplerCircular(1.0, 1.0, 0.001, 1.0);
-      case 'kepler-eccentric': return () => makeKeplerEccentric(1.0, 1.0, 0.001, 1.0, 0.5);
+      case 'kepler-eccentric': return () => makeKeplerEccentric(1.0, 1.0, 0.001, 1.0, 0.6);
       case 'figure8': return () => makeFigure8(1.0);
       case 'sun-earth-jupiter': return () => makeSunEarthJupiter(1.0);
-      default: return () => makeKeplerCircular(1.0, 1.0, 0.001, 1.0);
+      default: return () => makeKeplerEccentric(1.0, 1.0, 0.001, 1.0, 0.6);
     }
   }
 
@@ -827,6 +917,26 @@ function initNbodyTab() {
     }
   }
 
+  // N-Body preset selector: wires the 4th preset (Kepler vs Figure-8)
+  // into the UI alongside the manual system/method controls.
+  $('nbody-preset').addEventListener('change', () => {
+    const presetId = $('nbody-preset').value;
+    if (presetId === 'custom') return;
+    const preset = getPreset(presetId);
+    if (!preset || preset.engine !== 'nbody') return;
+    const cfg = preset.config;
+    if (cfg.dt) $('nbody-dt').value = cfg.dt;
+    if (cfg.steps) $('nbody-steps').value = cfg.steps;
+    if (cfg.systems && cfg.systems.length > 0) {
+      $('nbody-system').value = cfg.systems[0];
+    }
+    if (cfg.methods) {
+      $('method-euler').checked = cfg.methods.includes('euler');
+      $('method-rk4').checked = cfg.methods.includes('rk4');
+      $('method-verlet').checked = cfg.methods.includes('verlet');
+    }
+  });
+
   $('nbody-run').addEventListener('click', runComparison);
   $('nbody-reset').addEventListener('click', () => {
     nbodyState.sims = {};
@@ -941,24 +1051,42 @@ function initConvergenceTab() {
 
   async function runNbodyConvergence(studyType, levels, resultsDiv) {
     const method = studyType.replace('nbody-', '');
+    // Use large enough timesteps to stay well above float64 rounding error.
+    // dt = 0.2, 0.1, 0.05, 0.025, ... gives clean order estimates.
     const dtList = [];
-    let dt = 0.01;
+    let dt = 0.2;
     for (let i = 0; i < levels; i++) {
       dtList.push(dt);
       dt /= 2;
     }
 
+    // Exact analytical solution for a circular Kepler orbit with G=M=1, r=1
+    // and negligible orbiter mass (central body fixed at origin):
+    // position = (cos(t), sin(t)).
+    // We integrate to T=1.0 and measure the position L2 error of the
+    // orbiter against (cos(T), sin(T)).
+    const T = 1.0;
     const results = [];
     for (const dtVal of dtList) {
-      const system = makeKeplerCircular(1.0, 1.0, 0.001, 1.0);
+      const system = makeKeplerCircular(1.0, 1.0, 1e-12, 1.0);
       const sim = new NBodySimulation(system, method);
-      const steps = Math.ceil((2 * Math.PI) / dtVal); // one orbit
-      sim.run(dtVal, steps, Math.max(1, Math.floor(steps / 50)));
-      results.push({ n: steps, h: dtVal, error: sim.getFinalEnergyDrift() });
+      const steps = Math.round(T / dtVal);
+      // Run without intermediate recording for speed; we only need the final state
+      for (let s = 0; s < steps; s++) sim.step(dtVal);
+
+      // Position L2 error of the orbiter (body index 1) vs exact (cos(T), sin(T))
+      const orbiter = system.bodies[1];
+      const exactX = Math.cos(T);
+      const exactY = Math.sin(T);
+      const dxErr = orbiter.pos.x - exactX;
+      const dyErr = orbiter.pos.y - exactY;
+      const posL2 = Math.sqrt(dxErr * dxErr + dyErr * dyErr);
+
+      results.push({ n: steps, h: dtVal, error: posL2 });
     }
 
     const expectedOrder = method === 'euler' ? 1 : method === 'verlet' ? 2 : 4;
-    displayConvergenceResults(results, resultsDiv, `N-Body ${method.toUpperCase()} Convergence (expect O(h^${expectedOrder}))`, expectedOrder);
+    displayConvergenceResults(results, resultsDiv, `N-Body ${method.toUpperCase()} Position L2 Convergence (expect O(h^${expectedOrder}))`, expectedOrder);
     plotConvergence(results);
     setStatus(`N-body ${method} convergence study complete`);
   }
@@ -996,7 +1124,7 @@ function initConvergenceTab() {
       color: cs.getPropertyValue('--accent').trim(),
       points: results.map((r) => ({ x: r.h, y: r.error })),
     }];
-    plotLineChart(svg, series, { xLabel: 'h (log)', yLabel: 'error (log)', logY: true });
+    plotLineChart(svg, series, { xLabel: 'h (log scale)', yLabel: 'error (log scale)', logY: true, logX: true });
 
     // Order plot
     const errors = results.map((r) => r.error);
@@ -1019,17 +1147,49 @@ function initConvergenceTab() {
 
 function initDemo() {
   document.getElementById('demo-btn').addEventListener('click', async () => {
-    setStatus('Running guided demo...');
-    // Switch to heat tab and run Fourier benchmark
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    // --- Tab 1: Heat PDE - Fourier eigenmode benchmark ---
+    setStatus('Demo [1/4] Heat: Fourier eigenmode benchmark...');
     document.querySelector('[data-tab="heat"]').click();
     document.getElementById('heat-preset').value = 'fourier-eigenmode';
     document.getElementById('heat-preset').dispatchEvent(new Event('change'));
     document.getElementById('heat-init').click();
-    await new Promise((r) => setTimeout(r, 100));
+    await sleep(100);
     document.getElementById('heat-run').click();
-    await new Promise((r) => setTimeout(r, 200));
+    await sleep(200);
     document.getElementById('heat-run').click();
-    setStatus('Demo: Fourier eigenmode benchmark complete. Check the error telemetry.');
+    await sleep(200);
+
+    // --- Tab 2: Wave PDE - Double-slit diffraction ---
+    setStatus('Demo [2/4] Wave: Double-slit diffraction...');
+    document.querySelector('[data-tab="wave"]').click();
+    document.getElementById('wave-preset').value = 'double-slit';
+    document.getElementById('wave-preset').dispatchEvent(new Event('change'));
+    document.getElementById('wave-init').click();
+    await sleep(100);
+    document.getElementById('wave-run').click();
+    await sleep(200);
+    document.getElementById('wave-run').click();
+    await sleep(200);
+
+    // --- Tab 3: N-Body - Symplectic drift audit (eccentric orbit) ---
+    setStatus('Demo [3/4] N-Body: Eccentric orbit integrator comparison...');
+    document.querySelector('[data-tab="nbody"]').click();
+    document.getElementById('nbody-preset').value = 'symplectic-drift-audit';
+    document.getElementById('nbody-preset').dispatchEvent(new Event('change'));
+    await sleep(50);
+    document.getElementById('nbody-run').click();
+    await sleep(500);
+
+    // --- Tab 4: Convergence Lab - Verlet order verification ---
+    setStatus('Demo [4/4] Convergence: Verlet order-of-accuracy study...');
+    document.querySelector('[data-tab="convergence"]').click();
+    document.getElementById('conv-study').value = 'nbody-verlet';
+    document.getElementById('conv-run').click();
+    await sleep(500);
+
+    setStatus('Demo complete: all 4 tabs exercised. Explore the telemetry, plots, and convergence tables.');
   });
 }
 

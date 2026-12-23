@@ -45,6 +45,10 @@ export class Wave2D {
     this.uCurr = createGrid(this.nx, this.ny);
     this.uNext = createGrid(this.nx, this.ny);
 
+    // Wall mask for barrier boundaries (e.g. double-slit). 1 = wall cell
+    // (field forced to 0 every step), 0 = open cell. Null when unused.
+    this.wallMask = null;
+
     this.time = 0;
     this.stepCount = 0;
 
@@ -134,6 +138,7 @@ export class Wave2D {
   // -- initial conditions ---------------------------------------------------
 
   setInitial(displacementFn, velocityFn = null) {
+    this.wallMask = null;
     for (let j = 0; j < this.ny; j++) {
       for (let i = 0; i < this.nx; i++) {
         const x = i * this.dx;
@@ -189,19 +194,69 @@ export class Wave2D {
     });
   }
 
+  /**
+   * Set up a double-slit diffraction scenario:
+   * - A vertical barrier wall at x = wallX spanning the full domain height,
+   *   with two slits centered at y = ly/2 +/- slitSeparation/2, each of
+   *   width slitWidth.
+   * - Wall cells are stored in this.wallMask and forced to u=0 on EVERY
+   *   step() so the barrier is a genuine physical obstacle, not just an
+   *   initial condition.
+   * - Initial field is a plane-wave-like Gaussian pulse traveling toward
+   *   the wall from the left.
+   */
   setDoubleSlit(slitSeparation, slitWidth, amplitude, wallX) {
-    // Initial plane wave blocked by a wall with two slits
+    const { nx, ny } = this;
+
+    // Initial condition: plane-wave pulse approaching from the left.
+    // A Gaussian in x centered left of the wall, uniform in y, so that
+    // after passing through the slits, cylindrical wavefronts emerge and
+    // interfere behind the barrier.
+    const pulseX = wallX * 0.35;
+    const pulseSigma = wallX * 0.12;
     this.setInitial((x, y) => {
-      if (x < wallX) return amplitude * Math.exp(-((x - wallX * 0.3) ** 2) / 0.01);
-      // Behind the wall
-      const d1 = Math.abs(y - (this.ly / 2 - slitSeparation / 2));
-      const d2 = Math.abs(y - (this.ly / 2 + slitSeparation / 2));
-      if (Math.abs(x - wallX) < this.dx * 2) {
-        if (d1 < slitWidth / 2 || d2 < slitWidth / 2) return amplitude;
-        return 0;
-      }
-      return 0;
+      const dxp = x - pulseX;
+      return amplitude * Math.exp(-(dxp * dxp) / (2 * pulseSigma * pulseSigma));
     });
+
+    // Build the wall mask AFTER setInitial (which clears any prior mask).
+    // 1 = barrier cell, 0 = open
+    this.wallMask = new Uint8Array(nx * ny);
+    const wallI = Math.round(wallX / this.dx);
+    const slitCenter1 = this.ly / 2 - slitSeparation / 2;
+    const slitCenter2 = this.ly / 2 + slitSeparation / 2;
+
+    for (let j = 0; j < ny; j++) {
+      const y = j * this.dy;
+      const inSlit1 = Math.abs(y - slitCenter1) <= slitWidth / 2;
+      const inSlit2 = Math.abs(y - slitCenter2) <= slitWidth / 2;
+      if (inSlit1 || inSlit2) continue; // slit: leave open
+      // Wall occupies a thin vertical strip around wallX
+      for (let di = -1; di <= 1; di++) {
+        const i = wallI + di;
+        if (i >= 0 && i < nx) {
+          this.wallMask[j * nx + i] = 1;
+        }
+      }
+    }
+
+    // Zero the wall cells in all time levels
+    this._applyWallMask();
+  }
+
+  /**
+   * Force all wall-mask cells to zero across all three time-level buffers.
+   * Called after setDoubleSlit and at the end of every step().
+   */
+  _applyWallMask() {
+    if (!this.wallMask) return;
+    const mask = this.wallMask;
+    for (const g of [this.uPrev, this.uCurr, this.uNext]) {
+      const d = g.data;
+      for (let k = 0; k < mask.length; k++) {
+        if (mask[k] === 1) d[k] = 0;
+      }
+    }
   }
 
   // -- leapfrog step --------------------------------------------------------
@@ -250,6 +305,9 @@ export class Wave2D {
     if (this.boundary === 'reflective') {
       this._applyBoundary();
     }
+
+    // Enforce wall mask (barrier cells stay at zero forever)
+    this._applyWallMask();
 
     this.time += this.dt;
     this.stepCount++;

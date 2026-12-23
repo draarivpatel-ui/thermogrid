@@ -495,6 +495,48 @@ describe('ADI implicit solver', () => {
     }
     assert.ok(maxDiff < 0.01, `FTCS and ADI diverged: maxDiff=${maxDiff}`);
   });
+
+  test('ADI with Neumann BC conserves heat for uniform plate (insulated)', () => {
+    // A uniform insulated plate must conserve 100% of its heat.
+    // This is the critical regression test: the tridiagonal solves must
+    // incorporate the zero-gradient Neumann condition in the first and
+    // last rows, otherwise heat leaks through the boundary.
+    const h = new Heat2D({ nx: 30, ny: 30, lx: 1, ly: 1, alpha: 0.1, dt: 0.01, boundary: 'neumann' });
+    h.setInitial(() => 1.0);
+    const heat0 = h.totalHeat();
+    for (let i = 0; i < 50; i++) h.stepADI();
+    const heat1 = h.totalHeat();
+    const drift = Math.abs(heat1 - heat0) / heat0;
+    assert.ok(drift < 1e-12, `ADI Neumann uniform plate drift ${drift} should be at machine precision`);
+  });
+
+  test('ADI with Neumann BC conserves heat for non-uniform field', () => {
+    // A localized hotspot on an insulated plate should also conserve total
+    // heat to within discretization error (the boundary treatment is
+    // first-order accurate for non-uniform fields).
+    const h = new Heat2D({ nx: 40, ny: 40, lx: 1, ly: 1, alpha: 0.1, dt: 0.002, boundary: 'neumann' });
+    h.setGaussianHotspot(0.5, 0.5, 0.1, 1.0);
+    const heat0 = h.totalHeat();
+    for (let i = 0; i < 100; i++) h.stepADI();
+    const heat1 = h.totalHeat();
+    const drift = Math.abs(heat1 - heat0) / heat0;
+    assert.ok(drift < 0.05, `ADI Neumann Gaussian drift ${drift} should be small`);
+  });
+
+  test('ADI with Dirichlet BC handles nonzero boundary value correctly', () => {
+    // With a nonzero Dirichlet boundary, the boundary contribution must
+    // appear on the RHS of the tridiagonal system. Use a large dt (ADI is
+    // unconditionally stable) and enough steps for heat to diffuse inward.
+    const h = new Heat2D({ nx: 20, ny: 20, lx: 1, ly: 1, alpha: 0.1, dt: 0.1, boundary: 'dirichlet', boundaryValue: 5.0 });
+    h.setInitial(() => 0.0);
+    // After many ADI steps, interior should approach boundaryValue (5.0)
+    for (let i = 0; i < 200; i++) h.stepADI();
+    const center = get(h.grid, 10, 10);
+    assert.ok(center > 4.0, `center ${center} should approach boundary value 5.0`);
+    // Boundary cells must remain at boundaryValue
+    assert.equal(get(h.grid, 0, 10), 5.0);
+    assert.equal(get(h.grid, 19, 10), 5.0);
+  });
 });
 
 // ---------------------------------------------------------------------------

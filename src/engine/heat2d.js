@@ -270,12 +270,23 @@ export class Heat2D {
   /**
    * One ADI step (Peaceman-Rachford). Each half-step is tridiagonal.
    * Unconditionally stable for linear heat equation.
+   *
+   * Boundary conditions are incorporated directly into the tridiagonal
+   * systems so that Neumann (insulated) walls conserve heat exactly:
+   *   - Dirichlet: known boundary value moved to the RHS
+   *       d[0] += r * boundaryValue,  d[n-1] += r * boundaryValue
+   *   - Neumann (zero-gradient): boundary cell equals adjacent interior
+   *     cell (u_0 = u_1), which folds the -r*u_0 term into the diagonal:
+   *       b[0] = 1 + r  (instead of 1 + 2r)
+   *       b[n-1] = 1 + r
    */
   stepADI() {
     const { nx, ny } = this;
     const old = this.grid.data;
     const rx = this.alpha * this.dt / (2 * this.dx * this.dx);
     const ry = this.alpha * this.dt / (2 * this.dy * this.dy);
+    const isNeumann = this.boundary === 'neumann';
+    const bv = this.boundaryValue;
 
     // Half-step 1: implicit in x, explicit in y
     const intermediate = new Float64Array(old.length);
@@ -296,6 +307,18 @@ export class Heat2D {
           old[ci] +
           ry * (old[ci + nx] - 2 * old[ci] + old[ci - nx]) +
           this.dt * 0.5 * this._sourceAt(i, j);
+      }
+
+      // Incorporate boundary conditions into the tridiagonal system
+      if (isNeumann) {
+        // Zero-gradient: u_0 = u_1 and u_{nx-1} = u_{nx-2}.
+        // The -rx*u_0 term merges into the diagonal of the first row.
+        b[0] = 1 + rx;
+        b[n - 1] = 1 + rx;
+      } else {
+        // Dirichlet: known boundary values move to the RHS
+        d[0] += rx * bv;
+        d[n - 1] += rx * bv;
       }
 
       // Thomas algorithm
@@ -336,6 +359,15 @@ export class Heat2D {
           intermediate[ci] +
           rx * (intermediate[ci + 1] - 2 * intermediate[ci] + intermediate[ci - 1]) +
           this.dt * 0.5 * this._sourceAt(i, j);
+      }
+
+      // Incorporate boundary conditions into the tridiagonal system
+      if (isNeumann) {
+        b[0] = 1 + ry;
+        b[n - 1] = 1 + ry;
+      } else {
+        d[0] += ry * bv;
+        d[n - 1] += ry * bv;
       }
 
       const cp = new Float64Array(n);

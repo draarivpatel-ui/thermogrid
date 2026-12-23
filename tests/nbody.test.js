@@ -17,6 +17,7 @@ import {
   makeFigure8,
   makeSunEarthJupiter,
 } from '../src/engine/nbody.js';
+import { estimateOrder } from '../src/engine/convergence.js';
 
 // ---------------------------------------------------------------------------
 // Body and system basics
@@ -508,5 +509,66 @@ describe('NBodySimulation', () => {
     const s = makeKeplerCircular();
     const sim = new NBodySimulation(s, 'verlet');
     assert.equal(sim.history[0].angularMomentumDrift, 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Position L2 convergence against exact analytical circular orbit
+// ---------------------------------------------------------------------------
+
+describe('position L2 convergence vs exact circular orbit', () => {
+  // For a circular Kepler orbit with G=M=1, r=1 and a negligible orbiter
+  // mass (so the central body stays fixed at the origin), the exact
+  // solution is (cos(t), sin(t)). We integrate to T=1.0 and measure the
+  // position L2 error at successively halved timesteps.
+  // Timesteps dt = 0.2, 0.1, 0.05, 0.025 are large enough to stay well
+  // above the float64 rounding error floor.
+
+  const T_FINAL = 1.0;
+
+  function positionL2Error(method, dt) {
+    const system = makeKeplerCircular(1.0, 1.0, 1e-12, 1.0);
+    const sim = new NBodySimulation(system, method);
+    const steps = Math.round(T_FINAL / dt);
+    for (let s = 0; s < steps; s++) sim.step(dt);
+    const orbiter = system.bodies[1];
+    const dxErr = orbiter.pos.x - Math.cos(T_FINAL);
+    const dyErr = orbiter.pos.y - Math.sin(T_FINAL);
+    return Math.sqrt(dxErr * dxErr + dyErr * dyErr);
+  }
+
+  test('Euler shows ~order 1 position convergence', () => {
+    const dts = [0.2, 0.1, 0.05, 0.025];
+    const errors = dts.map((dt) => positionL2Error('euler', dt));
+    const orders = estimateOrder(errors);
+    for (const p of orders) {
+      assert.ok(p > 0.7 && p < 1.3, `Euler order ${p} should be ~1`);
+    }
+  });
+
+  test('Verlet shows ~order 2 position convergence', () => {
+    const dts = [0.2, 0.1, 0.05, 0.025];
+    const errors = dts.map((dt) => positionL2Error('verlet', dt));
+    const orders = estimateOrder(errors);
+    for (const p of orders) {
+      assert.ok(p > 1.7 && p < 2.3, `Verlet order ${p} should be ~2`);
+    }
+  });
+
+  test('RK4 shows ~order 4 position convergence', () => {
+    const dts = [0.2, 0.1, 0.05, 0.025];
+    const errors = dts.map((dt) => positionL2Error('rk4', dt));
+    const orders = estimateOrder(errors);
+    for (const p of orders) {
+      assert.ok(p > 3.5 && p < 4.5, `RK4 order ${p} should be ~4`);
+    }
+  });
+
+  test('all methods converge (error decreases with smaller dt)', () => {
+    for (const method of ['euler', 'rk4', 'verlet']) {
+      const e1 = positionL2Error(method, 0.2);
+      const e2 = positionL2Error(method, 0.025);
+      assert.ok(e2 < e1, `${method}: error at dt=0.025 (${e2}) should be less than at dt=0.2 (${e1})`);
+    }
   });
 });

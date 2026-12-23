@@ -223,7 +223,7 @@ body {
   margin-bottom: 16px;
 }
 
-.param { display: flex; flex-direction: column; gap: 4px; }
+.param { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 
 .param label, .preset-row label, .colormap-row label {
   font-size: 12px;
@@ -240,6 +240,9 @@ body {
   font-family: var(--font-mono);
   font-size: 13px;
   outline: none;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .param input:focus, .param select:focus {
@@ -251,6 +254,7 @@ body {
   flex-direction: column;
   gap: 4px;
   margin-bottom: 16px;
+  min-width: 0;
 }
 
 .colormap-row {

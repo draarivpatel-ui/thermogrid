@@ -4,6 +4,7 @@
 **Link:** https://computational-science.devpost.com/
 **Deadline:** December 26, 2026
 **Project:** ThermoGrid : Offline-First 2D Heat/Diffusion PDE & Symplectic N-Body Physics Workbench
+**Live Demo:** https://aariv.xyz/thermogrid/
 
 ---
 
@@ -55,11 +56,11 @@ Real-time L2 and L-inf error telemetry shows numerical convergence to the exact 
 
 ### Symplectic Integrator Demonstration
 
-The N-body tab runs Forward Euler, Classic RK4, and Velocity Verlet side-by-side on the same initial conditions. Over long time horizons:
+The N-body tab runs Forward Euler, Classic RK4, and Velocity Verlet side-by-side on the same initial conditions (default: eccentric Kepler orbit, e=0.6). Over long time horizons:
 
-- **Euler** (first-order, non-symplectic): energy drifts systematically
-- **RK4** (fourth-order, non-symplectic): energy error accumulates slowly
-- **Verlet** (second-order, symplectic): energy error remains bounded forever
+- **Euler** (first-order, non-symplectic): energy drifts systematically and grows without bound; angular momentum also drifts on eccentric orbits
+- **RK4** (fourth-order, non-symplectic): energy error accumulates slowly (secular drift)
+- **Verlet** (second-order, symplectic): energy error remains bounded forever; angular momentum conserved to machine precision
 
 This is the defining property of symplectic integrators, made visible.
 
@@ -73,7 +74,7 @@ This is the defining property of symplectic integrators, made visible.
 - No Chart.js, no D3, no Tailwind CDN
 - No Google Fonts
 - Pure HTML/CSS/ES modules with Canvas and SVG
-- Works fully offline after first load
+- Zero external runtime requests: serve the folder from any static HTTP server and it runs entirely locally
 
 ### Deterministic Simulation
 
@@ -114,32 +115,23 @@ This is the defining property of symplectic integrators, made visible.
 
 ### Testing and Verification
 
-- **200 deterministic unit tests** via Node built-in `node --test`
+- **Deterministic unit tests** via Node built-in `node --test` (run `npm test` for current count)
 - **Zero external test dependencies**
-- Tests cover: Fourier decay accuracy, Neumann conservation, CFL enforcement, leapfrog symmetry, energy boundedness, angular momentum conservation, convergence order estimation, export format validation
+- Tests cover: Fourier decay accuracy, Neumann conservation (FTCS and ADI), CFL enforcement, leapfrog symmetry, double-slit wall mask integrity, energy boundedness, angular momentum conservation, convergence order estimation, position L2 error vs exact orbit, export format validation
 - `scripts/check.js` verifies: syntax, zero external URLs, zero absolute user home paths, zero em/en dashes in docs, zero `Math.random()` calls, `.nojekyll` compliance, clean git commit messages
 
 ---
 
 ## Verified Test Results
 
-Run on Node.js (built-in test runner, zero dependencies):
-
-```
-tests 200
-pass 200
-fail 0
-```
-
-Run `npm test` to reproduce. Run `npm run check` for pre-commit verification.
+Run on Node.js (built-in test runner, zero dependencies). Execute `npm test` to reproduce; the suite must pass 100% before any commit.
 
 ---
 
 ## How to Run
 
 ```bash
-# Clone the repository
-# Navigate to the project directory
+# Clone the repository and navigate to the project directory
 
 # Run tests (no install needed)
 npm test
@@ -147,20 +139,20 @@ npm test
 # Run verification checks
 npm run check
 
-# Launch the workbench
+# Launch the workbench locally
 python3 -m http.server 8000
 # Open http://localhost:8000 in any modern browser
 ```
 
-No `npm install` required. Zero dependencies. Works offline.
+No `npm install` required. Zero dependencies. Or visit the live demo: https://aariv.xyz/thermogrid/
 
 ---
 
 ## What Makes This Hackathon-Ready
 
 1. **Educational impact:** Makes abstract numerical analysis concepts (stability, convergence, symplecticity) visually intuitive
-2. **Technical rigor:** 200 passing tests, analytical benchmarks, stability guards
-3. **Offline-first:** Zero external dependencies, works without internet
+2. **Technical rigor:** Automated test suite with 100% pass rate, analytical benchmarks, stability guards
+3. **Zero external dependencies:** No CDNs, no external fonts, no network requests at runtime
 4. **Open science:** Every equation documented, every algorithm cited
 5. **Extensible:** Clean ES module architecture, easy to add new solvers or presets
 
@@ -179,17 +171,17 @@ No `npm install` required. Zero dependencies. Works offline.
 
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. The AI (Mistral Vibe, running mistral-5-0-flash) was used for:
+This project was developed by a solo developer with AI assistance. The AI was used for:
 
 - Implementing the numerical PDE solvers (FTCS, ADI, Gauss-Seidel, leapfrog, Mur boundaries)
 - Implementing the N-body integrators (Euler, RK4, Velocity Verlet)
-- Writing the 200 unit tests
+- Writing the automated test suite
 - Building the browser UI (HTML/CSS/vanilla JS)
 - Writing technical documentation
 
-All code was reviewed, tested, and verified by the human developer. All test counts and verification results in this document are from actual execution in the development environment, not estimates.
+All code was reviewed by the developer and verified by the automated test suite and pre-commit checks, which must pass before any commit. Test counts and verification results in this document are from actual execution in the development environment, not estimates.
 
-The numerical methods implemented are standard, well-documented algorithms from the computational physics literature. The AI assistance was in code implementation and documentation, not in the underlying mathematics or physics.
+The numerical methods implemented are standard, well-documented algorithms from the computational physics literature (see the References section in README.md). The AI assistance was in code implementation and documentation, not in the underlying mathematics or physics.
 
 ---
 
@@ -201,6 +193,6 @@ Built by draarivpatel-ui for the Computational Science Challenge 2026.
 
 ## Links
 
-- **Repository:** (local submission, see git history)
+- **Live Demo:** https://aariv.xyz/thermogrid/
 - **Devpost:** https://computational-science.devpost.com/
-- **Live Demo:** Open `index.html` via any static file server
+- **Run locally:** `python3 -m http.server 8000` then open http://localhost:8000

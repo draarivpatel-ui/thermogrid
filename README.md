@@ -2,11 +2,13 @@
 
 Offline-first 2D Heat/Diffusion PDE & Symplectic N-Body Physics Workbench.
 
+Live at: https://aariv.xyz/thermogrid/
+
 Built for the Computational Science Challenge hackathon (https://computational-science.devpost.com/).
 
 ## What It Is
 
-ThermoGrid is a zero-dependency, offline-first computational physics workbench that runs entirely in the browser. No CDNs, no external fonts, no network requests. Pure HTML/CSS/ES modules with SVG and Canvas rendering.
+ThermoGrid is a zero-dependency computational physics workbench that runs entirely in the browser. No CDNs, no external fonts, no network requests. Pure HTML/CSS/ES modules with SVG and Canvas rendering. Serve the folder over any static HTTP server (ES modules require an HTTP origin).
 
 Four coupled simulation engines:
 
@@ -20,19 +22,18 @@ Four coupled simulation engines:
 ## Quick Start
 
 ```bash
-# Run the 200 deterministic tests
+# Run the deterministic test suite
 npm test
 
 # Run pre-commit verification checks
 npm run check
 
-# Open the workbench (any static file server works)
-# Or just open index.html in a browser (ES modules require http://)
+# Serve the workbench locally (ES modules require http://)
 python3 -m http.server 8000
 # Then visit http://localhost:8000
 ```
 
-No `npm install` needed. Zero dependencies.
+No `npm install` needed. Zero dependencies. Live version: https://aariv.xyz/thermogrid/
 
 ## Scientific Core
 
@@ -126,7 +127,7 @@ Four realistic scientific presets (`src/engine/presets.js`):
 
 ## Testing
 
-**200 deterministic unit tests** via `node --test` (Node built-in test runner).
+**Deterministic unit tests** via `node --test` (Node built-in test runner). Run `npm test` for the current count.
 
 ```bash
 npm test
@@ -134,12 +135,15 @@ npm test
 
 Test coverage:
 - Heat Fourier eigenmode decay accuracy vs analytical solution
-- Neumann boundary heat conservation
+- Neumann boundary heat conservation (FTCS and ADI)
+- ADI tridiagonal solves with Dirichlet and Neumann boundary conditions
 - CFL/stability enforcement (FTCS `r <= 0.5`, wave `C <= 1`)
 - Wave leapfrog time-reversal symmetry and energy boundedness
+- Double-slit wall mask integrity (barrier cells stay zero, diffraction occurs)
 - Velocity Verlet vs Euler vs RK4 energy conservation on Kepler orbits
 - Angular momentum conservation across integrators
 - Empirical convergence order `p` estimation
+- N-body position L2 error convergence vs exact circular orbit
 - Figure-8 three-body boundedness
 - CSV/JSON export format validation
 - Zero `Math.random()` verification across all engine files
@@ -196,16 +200,18 @@ thermogrid-compsci/
 3. **CPU-light** : No Chrome/Playwright/Puppeteer. Tests run on Node built-in `node --test`.
 4. **Educational** : Every algorithm includes equation references and stability analysis.
 
+## References
+
+1. Peaceman, D. W. and Rachford, H. H. (1955). "The numerical solution of parabolic and elliptic differential equations." *Journal of the Society for Industrial and Applied Mathematics*, 3(1), 28-41. (ADI method)
+2. Verlet, L. (1967). "Computer 'Experiments' on Classical Fluids. I. Thermodynamical Properties of Lennard-Jones Molecules." *Physical Review*, 159(1), 98-103. (Velocity Verlet integrator)
+3. Hairer, E., Lubich, C., and Wanner, G. (2006). *Geometric Numerical Integration: Structure-Preserving Algorithms for Ordinary Differential Equations*. Springer. (Symplectic integrators)
+4. Mur, G. (1981). "Absorbing boundary conditions for the finite-difference approximation of the time-domain electromagnetic-field equations." *IEEE Transactions on Electromagnetic Compatibility*, EMC-23(4), 377-382. (Mur absorbing boundary conditions)
+5. Chenciner, A. and Montgomery, R. (2000). "A remarkable periodic solution of the three-body problem in the case of equal masses." *Annals of Mathematics*, 152(3), 881-901. (Figure-8 choreography)
+
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI assistance. The AI (Mistral Vibe, running mistral-5-0-flash) was used for:
-- Writing and debugging the numerical PDE solvers and N-body integrators
-- Writing the 200 unit tests
-- Building the UI (HTML/CSS/JS)
-- Writing documentation
-
-All code was reviewed, tested, and verified by the human developer. All test results reported in this README are from actual execution of `npm test` and `npm run check` in the development environment.
+This project was developed by a solo developer with AI assistance. The AI was used for implementing numerical solvers, writing tests, building the UI, and drafting documentation. All code was reviewed by the developer and verified by the automated test suite (`npm test`) and pre-commit checks (`npm run check`), which must pass before any commit is made. Test counts and verification results in this document are from actual execution in the development environment.
 
 ## License
 
-MIT
+MIT. See the `LICENSE` file for the full text.
