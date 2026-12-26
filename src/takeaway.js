@@ -43,7 +43,14 @@ export function heatVerdict(s) {
   const methodLabel = { ftcs: 'FTCS explicit', adi: 'ADI implicit', steady: 'Gauss-Seidel steady' }[s.method] || s.method;
 
   if (s.method === 'steady') {
-    const residual = s.steadyResidual ?? 0;
+    if (s.steadyResidual == null || !isFinite(s.steadyResidual)) {
+      return {
+        headline: 'Gauss-Seidel steady selected: run a solve to compute residual',
+        detail: 'No steady-state iteration has been run yet for the current grid. Convergence target: residual < 1e-6.',
+        tone: 'info',
+      };
+    }
+    const residual = s.steadyResidual;
     const converged = residual < 1e-6;
     return {
       headline: `Steady-state solved: residual ${fmtSci(residual)} after Gauss-Seidel iteration`,
@@ -52,7 +59,8 @@ export function heatVerdict(s) {
     };
   }
 
-  if (!s.stable) {
+  const isADI = s.method === 'adi';
+  if (!isADI && !s.stable) {
     return {
       headline: `${methodLabel} UNSTABLE: CFL r = ${s.r.toFixed(4)} exceeds the 0.5 limit`,
       detail: 'Reduce dt or alpha, or increase grid spacing dx/dy. The solution will blow up.',
@@ -60,9 +68,12 @@ export function heatVerdict(s) {
     };
   }
 
+  const stabilityText = isADI
+    ? `CFL r = ${s.r.toFixed(4)} (unconditionally stable)`
+    : `CFL r = ${s.r.toFixed(4)} (stable, limit 0.5)`;
   const parts = [
     `${methodLabel}`,
-    `CFL r = ${s.r.toFixed(4)} (stable, limit 0.5)`,
+    stabilityText,
     `peak ${fmtSci(s.peakTemp)}`,
   ];
 
@@ -231,9 +242,13 @@ export function convergenceVerdict(s) {
   const expectedStr = `O(h^${expected})`;
 
   if (match) {
+    const allMatch = validOrders.every((p) => Math.abs(p - expected) <= tol);
+    const detail = allMatch
+      ? `All ${validOrders.length} refinement levels within ${tol} of theory. The discretization is converging at the expected rate.`
+      : `Finest refinement level is within ${tol} of theory (${validOrders.length} levels measured; coarser grids still entering asymptotic range).`;
     return {
       headline: `${s.study}: measured order p = ${orderStr} matches theoretical ${expectedStr}`,
-      detail: `All ${validOrders.length} refinement levels within ${tol} of theory. The discretization is converging at the expected rate.`,
+      detail,
       tone: 'good',
     };
   }

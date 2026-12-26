@@ -425,4 +425,52 @@ describe('convergenceVerdict', () => {
     assert.equal(v.tone, 'good');
     assert.ok(v.headline.includes('p = 2.010'));
   });
+
+  test('coarser level outside tolerance does not claim all levels match', () => {
+    const v = convergenceVerdict({
+      study: 'Asymptotic Study',
+      orders: [0.5, 1.99],
+      expectedOrder: 2,
+      tolerance: 0.3,
+    });
+    assert.equal(v.tone, 'good');
+    assert.ok(!v.detail.includes('All 2 refinement levels'));
+    assert.ok(v.detail.includes('Finest refinement level'));
+  });
+});
+
+describe('heatVerdict physics regression guards', () => {
+  test('ADI implicit is unconditionally stable even when r > 0.5 and stable flag is false', () => {
+    const v = heatVerdict({
+      method: 'adi',
+      r: 0.6962,
+      stable: false,
+      boundary: 'dirichlet',
+      peakTemp: 0.087,
+      totalHeat: 1.0,
+      initialHeat: 1.0,
+      steadyResidual: null,
+      steps: 500,
+    });
+    assert.equal(v.tone, 'good');
+    assert.ok(!v.headline.includes('UNSTABLE'));
+    assert.ok(v.headline.includes('unconditionally stable'));
+  });
+
+  test('Gauss-Seidel steady with null residual reports info not yet run instead of converged', () => {
+    const v = heatVerdict({
+      method: 'steady',
+      r: 0.25,
+      stable: true,
+      boundary: 'dirichlet',
+      peakTemp: 1.0,
+      totalHeat: 1.0,
+      initialHeat: 1.0,
+      steadyResidual: null,
+      steps: 0,
+    });
+    assert.equal(v.tone, 'info');
+    assert.ok(!v.headline.toLowerCase().includes('solved'));
+    assert.ok(!v.detail.toLowerCase().includes('converged'));
+  });
 });

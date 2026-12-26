@@ -427,10 +427,10 @@ function updateHeatVerdict() {
   const dx = cfg.lx / (cfg.nx - 1);
   const dy = cfg.ly / (cfg.ny - 1);
   const r = cfg.alpha * cfg.dt * (1 / (dx * dx) + 1 / (dy * dy));
-  const stable = r <= 0.5;
-  const boundary = $('heat-boundary').value;
-
+  const stable = method === 'adi' ? true : r <= 0.5;
   const s = heatState.solver;
+  const boundary = s && s.boundary ? s.boundary : $('heat-boundary').value;
+
   const result = heatVerdict({
     method,
     r,
@@ -664,8 +664,11 @@ function initHeatTab() {
   $('heat-run').addEventListener('click', () => stepSolver(100));
   $('heat-reset').addEventListener('click', initSolver);
   $('heat-colormap').addEventListener('change', render);
-  $('heat-method').addEventListener('change', updateVerdict);
-  $('heat-boundary').addEventListener('change', updateVerdict);
+  $('heat-method').addEventListener('change', () => {
+    verdictState.heat.steadyResidual = null;
+    updateVerdict();
+  });
+  $('heat-boundary').addEventListener('change', initSolver);
 
   for (const id of ['heat-nx', 'heat-ny', 'heat-lx', 'heat-ly', 'heat-alpha', 'heat-dt']) {
     $(id).addEventListener('input', updateStabilityBadge);
@@ -847,8 +850,11 @@ function initWaveTab() {
   $('wave-run').addEventListener('click', () => stepSolver(50));
   $('wave-reset').addEventListener('click', initSolver);
   $('wave-colormap').addEventListener('change', render);
-  $('wave-boundary').addEventListener('change', updateVerdict);
-  $('wave-initial').addEventListener('change', updateVerdict);
+  $('wave-boundary').addEventListener('change', initSolver);
+  $('wave-initial').addEventListener('change', () => {
+    verdictState.wave.preset = $('wave-initial').value === 'doubleslit' ? 'double-slit' : 'gaussian';
+    initSolver();
+  });
 
   for (const id of ['wave-nx', 'wave-ny', 'wave-c', 'wave-dt']) {
     $(id).addEventListener('input', updateStabilityBadge);
@@ -1126,7 +1132,9 @@ function initNbodyTab() {
       $('method-rk4').checked = cfg.methods.includes('rk4');
       $('method-verlet').checked = cfg.methods.includes('verlet');
     }
+    updateVerdict();
   });
+  $('nbody-system').addEventListener('change', updateVerdict);
 
   $('nbody-run').addEventListener('click', runComparison);
   $('nbody-reset').addEventListener('click', () => {
