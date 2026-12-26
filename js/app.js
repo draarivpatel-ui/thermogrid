@@ -535,15 +535,28 @@ function initHeatTab() {
 
   function updateStabilityBadge() {
     const cfg = readConfig();
+    const method = $('heat-method').value;
     const dx = cfg.lx / (cfg.nx - 1);
     const dy = cfg.ly / (cfg.ny - 1);
     const r = cfg.alpha * cfg.dt * (1 / (dx * dx) + 1 / (dy * dy));
-    const stable = r <= 0.5;
     const badge = $('heat-stability');
-    badge.classList.toggle('stable', stable);
-    badge.classList.toggle('unstable', !stable);
-    $('heat-r-value').textContent = r.toFixed(6);
-    $('heat-r-status').textContent = stable ? 'STABLE' : 'UNSTABLE';
+    if (method === 'adi') {
+      badge.classList.toggle('stable', true);
+      badge.classList.toggle('unstable', false);
+      $('heat-r-value').textContent = r.toFixed(6);
+      $('heat-r-status').textContent = 'UNCONDITIONALLY STABLE';
+    } else if (method === 'steady') {
+      badge.classList.toggle('stable', true);
+      badge.classList.toggle('unstable', false);
+      $('heat-r-value').textContent = 'N/A';
+      $('heat-r-status').textContent = 'STEADY-STATE';
+    } else {
+      const stable = r <= 0.5;
+      badge.classList.toggle('stable', stable);
+      badge.classList.toggle('unstable', !stable);
+      $('heat-r-value').textContent = r.toFixed(6);
+      $('heat-r-status').textContent = stable ? 'STABLE' : 'UNSTABLE';
+    }
     updateVerdict();
   }
 
@@ -666,7 +679,7 @@ function initHeatTab() {
   $('heat-colormap').addEventListener('change', render);
   $('heat-method').addEventListener('change', () => {
     verdictState.heat.steadyResidual = null;
-    updateVerdict();
+    updateStabilityBadge();
   });
   $('heat-boundary').addEventListener('change', initSolver);
 
@@ -1132,9 +1145,17 @@ function initNbodyTab() {
       $('method-rk4').checked = cfg.methods.includes('rk4');
       $('method-verlet').checked = cfg.methods.includes('verlet');
     }
+    nbodyState.sims = {};
+    verdictState.nbody.orbits = null;
+    verdictState.nbody.systemName = $('nbody-system').selectedOptions[0]?.textContent || $('nbody-system').value;
     updateVerdict();
   });
-  $('nbody-system').addEventListener('change', updateVerdict);
+  $('nbody-system').addEventListener('change', () => {
+    nbodyState.sims = {};
+    verdictState.nbody.orbits = null;
+    verdictState.nbody.systemName = $('nbody-system').selectedOptions[0]?.textContent || $('nbody-system').value;
+    updateVerdict();
+  });
 
   $('nbody-run').addEventListener('click', runComparison);
   $('nbody-reset').addEventListener('click', () => {
