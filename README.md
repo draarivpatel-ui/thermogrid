@@ -4,6 +4,8 @@ Offline-first 2D Heat/Diffusion PDE & Symplectic N-Body Physics Workbench.
 
 Live at: https://aariv.xyz/thermogrid/
 
+Repo: https://github.com/draarivpatel-ui/thermogrid
+
 Built for the Computational Science Challenge hackathon (https://computational-science.devpost.com/).
 
 ## What It Is
@@ -127,7 +129,7 @@ Four realistic scientific presets (`src/engine/presets.js`):
 
 ## Testing
 
-**Deterministic unit tests** via `node --test` (Node built-in test runner). Verified result: **218 tests, 218 passed, 0 failed** (100% pass rate) from `npm test`.
+**Deterministic unit tests** via `node --test` (Node built-in test runner). Verified result: **249 tests, 249 passed, 0 failed** (100% pass rate) from `npm test`.
 
 ```bash
 npm test

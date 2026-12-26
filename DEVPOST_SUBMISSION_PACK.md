@@ -5,6 +5,7 @@
 **Deadline:** December 26, 2026
 **Project:** ThermoGrid : Offline-First 2D Heat/Diffusion PDE & Symplectic N-Body Physics Workbench
 **Live Demo:** https://aariv.xyz/thermogrid/
+**Repo:** https://github.com/draarivpatel-ui/thermogrid
 
 ---
 
@@ -115,7 +116,7 @@ This is the defining property of symplectic integrators, made visible.
 
 ### Testing and Verification
 
-- **Deterministic unit tests** via Node built-in `node --test`: 218 tests, 218 passed, 0 failed (verified with `npm test`)
+- **Deterministic unit tests** via Node built-in `node --test`: 249 tests, 249 passed, 0 failed (verified with `npm test`)
 - **Zero external test dependencies**
 - Tests cover: Fourier decay accuracy, Neumann conservation (FTCS and ADI), CFL enforcement, leapfrog symmetry, double-slit wall mask integrity, energy boundedness, angular momentum conservation, convergence order estimation, position L2 error vs exact orbit, export format validation
 - `scripts/check.js` verifies: syntax, zero external URLs, zero absolute user home paths, zero em/en dashes in docs, zero `Math.random()` calls, `.nojekyll` compliance, clean git commit messages
@@ -126,7 +127,7 @@ This is the defining property of symplectic integrators, made visible.
 
 Run on Node.js (built-in test runner, zero dependencies). Execute `npm test` to reproduce; the suite must pass 100% before any commit.
 
-- `npm test`: **218 tests, 218 passed, 0 failed** (100% pass rate)
+- `npm test`: **249 tests, 249 passed, 0 failed** (100% pass rate)
 - `npm run check`: **7 checks passed, 0 failed** (syntax, zero external URLs, .nojekyll, zero home paths, zero em/en dashes, zero Math.random(), clean commit message)
 - Neumann (insulated) heat conservation verified to < 1e-10 relative drift for both FTCS and ADI, including near-wall hotspots (measured drift at machine precision, ~1e-14 or better)
 
@@ -198,5 +199,6 @@ Built by draarivpatel-ui for the Computational Science Challenge 2026.
 ## Links
 
 - **Live Demo:** https://aariv.xyz/thermogrid/
+- **Repo:** https://github.com/draarivpatel-ui/thermogrid
 - **Devpost:** https://computational-science.devpost.com/
 - **Run locally:** `python3 -m http.server 8000` then open http://localhost:8000
