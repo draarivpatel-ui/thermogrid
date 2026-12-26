@@ -5,8 +5,8 @@
  * Zero external dependencies. Zero Math.random(). Fully deterministic.
  */
 
-import { Heat2D, recommendedDT } from '../src/engine/heat2d.js';
-import { Wave2D, recommendedWaveDT } from '../src/engine/wave2d.js';
+import { Heat2D } from '../src/engine/heat2d.js';
+import { Wave2D } from '../src/engine/wave2d.js';
 import {
   NBodySimulation,
   makeKeplerCircular,
@@ -14,16 +14,11 @@ import {
   makeFigure8,
   makeSunEarthJupiter,
 } from '../src/engine/nbody.js';
-import {
-  estimateOrder,
-  formatConvergenceTable,
-} from '../src/engine/convergence.js';
-import { getPreset, listPresets } from '../src/engine/presets.js';
+import { estimateOrder } from '../src/engine/convergence.js';
+import { getPreset } from '../src/engine/presets.js';
 import {
   gridToCSV,
-  historyToCSV,
   nbodyHistoryToCSV,
-  nbodyPositionsToCSV,
   gridToJSON,
   toJSON,
   generateReport,
@@ -630,7 +625,25 @@ function initWaveTab() {
     $('wave-time').textContent = s.time.toExponential(4);
     $('wave-steps').textContent = String(s.stepCount);
     $('wave-energy').textContent = s.computeEnergy().toExponential(4);
-    $('wave-drift').textContent = s.getEnergyDrift().toExponential(4);
+    const driftLabel = $('wave-drift-label');
+    if (s.boundary === 'absorbing') {
+      // Mur absorbing boundaries intentionally remove energy from the
+      // domain, so a raw "energy drift" percentage is expected rather
+      // than alarming. Report absorbed vs remaining energy instead.
+      const e0 = s.energyHistory.length > 0 ? s.energyHistory[0].energy : 0;
+      const eNow = s.computeEnergy();
+      driftLabel.textContent = 'Absorbed / Remaining Energy';
+      if (e0 > 0) {
+        const absorbedPct = Math.max(0, ((e0 - eNow) / e0) * 100);
+        const remainingPct = Math.max(0, (eNow / e0) * 100);
+        $('wave-drift').textContent = `${absorbedPct.toFixed(1)}% / ${remainingPct.toFixed(1)}%`;
+      } else {
+        $('wave-drift').textContent = '0.0% / 0.0%';
+      }
+    } else {
+      driftLabel.textContent = 'Energy Drift';
+      $('wave-drift').textContent = s.getEnergyDrift().toExponential(4);
+    }
     $('wave-max').textContent = s.maxAbsValue().toExponential(4);
   }
 
@@ -1093,7 +1106,7 @@ function initConvergenceTab() {
 
   function displayConvergenceResults(results, resultsDiv, title, expectedOrder) {
     const errors = results.map((r) => r.error);
-    const orders = estimateOrder(errors);
+    const orders = estimateOrder(errors, results.map((r) => r.h));
 
     let html = `<h4>${title}</h4>`;
     html += '<table><thead><tr><th>Level</th><th>h</th><th>Error</th><th>Order p</th><th>Expected</th><th>Match</th></tr></thead><tbody>';
@@ -1128,7 +1141,7 @@ function initConvergenceTab() {
 
     // Order plot
     const errors = results.map((r) => r.error);
-    const orders = estimateOrder(errors);
+    const orders = estimateOrder(errors, results.map((r) => r.h));
     const orderSvg = $('conv-order-plot');
     const orderSeries = [{
       name: 'Observed p',

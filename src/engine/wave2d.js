@@ -13,7 +13,7 @@
  * Zero Math.random(). Fully deterministic.
  */
 
-import { createGrid, makePRNG } from './heat2d.js';
+import { createGrid } from './heat2d.js';
 
 export class Wave2D {
   /**
@@ -208,16 +208,24 @@ export class Wave2D {
   setDoubleSlit(slitSeparation, slitWidth, amplitude, wallX) {
     const { nx, ny } = this;
 
-    // Initial condition: plane-wave pulse approaching from the left.
-    // A Gaussian in x centered left of the wall, uniform in y, so that
-    // after passing through the slits, cylindrical wavefronts emerge and
-    // interfere behind the barrier.
+    // Initial condition: Gaussian pulse in x (uniform in y) centered left
+    // of the wall, given an initial velocity u_t = -c * du/dx so it travels
+    // cleanly toward the barrier (+x) as a right-moving wave u(x,t) =
+    // f(x - c*t). Without this velocity the static pulse would split into
+    // left- and right-going halves and only half the energy would reach
+    // the slits. After passing through the slits, cylindrical wavefronts
+    // emerge and interfere behind the barrier.
     const pulseX = wallX * 0.35;
     const pulseSigma = wallX * 0.12;
-    this.setInitial((x, y) => {
+    const sigma2 = pulseSigma * pulseSigma;
+    const pulse = (x) => {
       const dxp = x - pulseX;
-      return amplitude * Math.exp(-(dxp * dxp) / (2 * pulseSigma * pulseSigma));
-    });
+      return amplitude * Math.exp(-(dxp * dxp) / (2 * sigma2));
+    };
+    this.setInitial(
+      (x, y) => pulse(x),
+      (x, y) => (this.c * pulse(x) * (x - pulseX)) / sigma2
+    );
 
     // Build the wall mask AFTER setInitial (which clears any prior mask).
     // 1 = barrier cell, 0 = open
@@ -321,17 +329,16 @@ export class Wave2D {
   // -- energy tracking ------------------------------------------------------
 
   /**
-   * Discrete wave energy:
+   * Discrete wave energy summed over interior cells:
    * E = sum( 0.5 * ((u^n - u^{n-1})/dt)^2 + 0.5 * c^2 * |grad u^n|^2 ) * dA
+   * The kinetic term uses the backward time difference (u^n - u^{n-1})/dt;
+   * the gradient uses central spatial differences.
    */
   computeEnergy() {
     const { nx, ny } = this;
     const curr = this.uCurr.data;
     const prev = this.uPrev.data;
-    const invDt2 = 1 / (this.dt * this.dt);
     const c2 = this.c * this.c;
-    const invDx2 = 1 / (this.dx * this.dx);
-    const invDy2 = 1 / (this.dy * this.dy);
     const dA = this.dx * this.dy;
 
     let kinetic = 0;
@@ -340,7 +347,7 @@ export class Wave2D {
     for (let j = 1; j < ny - 1; j++) {
       for (let i = 1; i < nx - 1; i++) {
         const k = j * nx + i;
-        // Kinetic: 0.5 * (du/dt)^2 using central difference
+        // Kinetic: 0.5 * (du/dt)^2 using backward time difference
         const dudt = (curr[k] - prev[k]) / this.dt;
         kinetic += 0.5 * dudt * dudt;
 

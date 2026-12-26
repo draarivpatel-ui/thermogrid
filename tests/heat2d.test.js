@@ -229,9 +229,10 @@ describe('Neumann boundary conditions', () => {
     const initialHeat = h.totalHeat();
     h.runFTCS(50);
     const finalHeat = h.totalHeat();
-    // Neumann (zero-gradient) should approximately conserve total heat
+    // Neumann (zero-gradient) conserves the interior heat integral exactly:
+    // the discrete Laplacian telescopes to zero net flux across the interior.
     const drift = Math.abs(finalHeat - initialHeat) / Math.abs(initialHeat);
-    assert.ok(drift < 0.01, `heat drift ${drift} should be small for insulated boundary`);
+    assert.ok(drift < 1e-10, `heat drift ${drift} should be < 1e-10 for insulated boundary`);
   });
 
   test('neumann hot spot diffuses without losing mass', () => {
@@ -240,9 +241,21 @@ describe('Neumann boundary conditions', () => {
     const h0 = h.totalHeat();
     h.runFTCS(200);
     const h1 = h.totalHeat();
-    assert.ok(Math.abs(h1 - h0) / h0 < 0.02);
+    assert.ok(Math.abs(h1 - h0) / h0 < 1e-10, `FTCS Neumann drift ${Math.abs(h1 - h0) / h0} should be < 1e-10`);
     // Max value should decrease (diffusion spreads heat)
     assert.ok(h.maxValue() < 1.0);
+  });
+
+  test('neumann conserves heat for near-wall hotspot (FTCS)', () => {
+    // Hotspot adjacent to the insulated left wall: the mirror boundary
+    // must still conserve the interior heat integral to machine precision.
+    const h = new Heat2D({ nx: 40, ny: 40, lx: 1, ly: 1, alpha: 0.1, dt: 0.0002, boundary: 'neumann' });
+    h.setGaussianHotspot(0.06, 0.5, 0.03, 1.0);
+    const h0 = h.totalHeat();
+    h.runFTCS(200);
+    const h1 = h.totalHeat();
+    const drift = Math.abs(h1 - h0) / h0;
+    assert.ok(drift < 1e-10, `FTCS near-wall Neumann drift ${drift} should be < 1e-10`);
   });
 });
 
@@ -511,16 +524,29 @@ describe('ADI implicit solver', () => {
   });
 
   test('ADI with Neumann BC conserves heat for non-uniform field', () => {
-    // A localized hotspot on an insulated plate should also conserve total
-    // heat to within discretization error (the boundary treatment is
-    // first-order accurate for non-uniform fields).
+    // A localized hotspot on an insulated plate conserves the interior heat
+    // integral to machine precision: each half-step's tridiagonal solve
+    // telescopes to zero net flux, and the post-sweep Neumann write-back
+    // keeps the explicit operator reading current-time mirror boundaries.
     const h = new Heat2D({ nx: 40, ny: 40, lx: 1, ly: 1, alpha: 0.1, dt: 0.002, boundary: 'neumann' });
     h.setGaussianHotspot(0.5, 0.5, 0.1, 1.0);
     const heat0 = h.totalHeat();
     for (let i = 0; i < 100; i++) h.stepADI();
     const heat1 = h.totalHeat();
     const drift = Math.abs(heat1 - heat0) / heat0;
-    assert.ok(drift < 0.05, `ADI Neumann Gaussian drift ${drift} should be small`);
+    assert.ok(drift < 1e-10, `ADI Neumann Gaussian drift ${drift} should be < 1e-10`);
+  });
+
+  test('ADI with Neumann BC conserves heat for near-wall hotspot', () => {
+    // Hotspot adjacent to the insulated left wall: the mirror boundary and
+    // the post-sweep Neumann write-back must still conserve interior heat.
+    const h = new Heat2D({ nx: 40, ny: 40, lx: 1, ly: 1, alpha: 0.1, dt: 0.002, boundary: 'neumann' });
+    h.setGaussianHotspot(0.06, 0.5, 0.03, 1.0);
+    const heat0 = h.totalHeat();
+    for (let i = 0; i < 100; i++) h.stepADI();
+    const heat1 = h.totalHeat();
+    const drift = Math.abs(heat1 - heat0) / heat0;
+    assert.ok(drift < 1e-10, `ADI near-wall Neumann drift ${drift} should be < 1e-10`);
   });
 
   test('ADI with Dirichlet BC handles nonzero boundary value correctly', () => {
@@ -654,11 +680,11 @@ describe('source terms', () => {
 // ---------------------------------------------------------------------------
 
 describe('telemetry', () => {
-  test('totalHeat sums correctly (neumann, no boundary loss)', () => {
+  test('totalHeat sums interior cells (neumann ghost edges excluded)', () => {
     const h = new Heat2D({ nx: 10, ny: 10, lx: 1, ly: 1, boundary: 'neumann' });
     h.setInitial(() => 1.0);
-    // With neumann, all 100 cells stay at 1.0
-    const expected = 100 * h.dx * h.dy;
+    // Interior is (10-2)*(10-2) = 64 cells at 1.0; mirror ghost edges excluded
+    const expected = 64 * h.dx * h.dy;
     assert.ok(Math.abs(h.totalHeat() - expected) < 1e-12);
   });
 

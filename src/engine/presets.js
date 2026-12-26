@@ -5,7 +5,7 @@
  *   1. CPU Die Thermal Hotspot (heat2d)
  *   2. 2D Fourier Eigenmode Benchmark (heat2d)
  *   3. Double-Slit Wave Interference (wave2d)
- *   4. Kepler vs Figure-8 Symplectic Drift Audit (nbody)
+ *   4. Kepler Eccentric e=0.6 Symplectic Audit (nbody)
  *
  * Zero Math.random(). Fully deterministic.
  */
@@ -109,18 +109,19 @@ export const DOUBLE_SLIT = {
 };
 
 // ---------------------------------------------------------------------------
-// Preset 4: Kepler vs Figure-8 Symplectic Drift Audit
+// Preset 4: Kepler Eccentric e=0.6 Symplectic Audit
 // ---------------------------------------------------------------------------
 
 export const SYMPLECTIC_DRIFT_AUDIT = {
   id: 'symplectic-drift-audit',
-  name: 'Kepler vs Figure-8 Symplectic Drift Audit',
+  name: 'Kepler Eccentric e=0.6 Symplectic Audit',
   description:
     'Side-by-side comparison of Forward Euler, RK4, and Velocity Verlet ' +
-    'on an eccentric Kepler orbit (e=0.6). Tracks relative energy drift ' +
-    'over ~19 orbits to demonstrate why symplectic integrators excel: ' +
-    'Verlet bounds energy error while Euler grows without bound and RK4 ' +
-    'slowly dissipates.',
+    'on an eccentric Kepler orbit (e=0.6, rPeri=1, so a=2.5 and period ' +
+    'T=24.84). Tracks relative energy drift over 4.83 orbits (t=120 at ' +
+    'dt=0.01, 12000 steps) to demonstrate why symplectic integrators ' +
+    'excel: Verlet bounds energy error while Euler grows without bound ' +
+    'and RK4 slowly dissipates.',
   engine: 'nbody',
   config: {
     dt: 0.01,

@@ -2,7 +2,7 @@
  * ThermoGrid - Convergence & Error Order Analyzer
  *
  * Empirical order-of-accuracy estimator:
- *   p = log(e_h / e_{h/2}) / log(2)
+ *   p = log(e_prev / e_curr) / log(h_prev / h_curr)
  *
  * Runs a solver at successively refined mesh/timestep levels and
  * estimates the observed order of accuracy. Compares against
@@ -13,19 +13,25 @@
 
 /**
  * Estimate empirical order of accuracy from a sequence of errors
- * at successively halved grid spacings.
+ * at successively refined grid spacings.
  *
- * @param {number[]} errors - errors at h, h/2, h/4, ...
+ *   p = log(e_prev / e_curr) / log(h_prev / h_curr)
+ *
+ * @param {number[]} errors - errors at h_0, h_1, h_2, ...
+ * @param {number[]|null} hValues - grid spacings matching errors; when
+ *   omitted, consecutive levels are assumed to halve (ratio 2).
  * @returns {number[]} - order estimates between consecutive levels
  */
-export function estimateOrder(errors) {
+export function estimateOrder(errors, hValues = null) {
   const orders = [];
   for (let i = 0; i < errors.length - 1; i++) {
     if (errors[i + 1] <= 0 || errors[i] <= 0) {
       orders.push(NaN);
       continue;
     }
-    const p = Math.log(errors[i] / errors[i + 1]) / Math.log(2);
+    const hPrev = hValues ? hValues[i] : 1.0;
+    const hCurr = hValues ? hValues[i + 1] : 0.5;
+    const p = Math.log(errors[i] / errors[i + 1]) / Math.log(hPrev / hCurr);
     orders.push(p);
   }
   return orders;
@@ -54,7 +60,7 @@ export function runConvergenceStudy(opts) {
     currentH /= refinementFactor;
   }
 
-  const orders = estimateOrder(errors);
+  const orders = estimateOrder(errors, h);
   return { h, errors, orders };
 }
 
@@ -131,7 +137,7 @@ export async function heatConvergenceStudy(baseOpts, finalTime, levels = 4) {
   }
 
   const errors = results.map((r) => r.l2Error);
-  const orders = estimateOrder(errors);
+  const orders = estimateOrder(errors, results.map((r) => r.h));
 
   return { results, orders };
 }
@@ -201,7 +207,7 @@ export async function nbodyConvergenceStudy(systemFactory, method, dtList, steps
 
   // Estimate order from energy drift vs dt
   const errors = results.map((r) => r.energyDrift);
-  const orders = estimateOrder(errors);
+  const orders = estimateOrder(errors, results.map((r) => r.dt));
 
   return { results, orders };
 }

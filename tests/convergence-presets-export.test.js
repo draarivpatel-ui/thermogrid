@@ -94,6 +94,18 @@ describe('estimateOrder', () => {
     const orders = estimateOrder(errors);
     assert.ok(Math.abs(orders[0] - 1.5) < 1e-10);
   });
+
+  test('uses actual h ratio when refinement factor is not 2', () => {
+    // e = 2*h^2 sampled at h = 0.9, 0.3, 0.1 (refinement factor 3).
+    // p = log(e0/e1)/log(h0/h1) = log(9)/log(3) = 2 exactly; a hardcoded
+    // log(2) denominator would wrongly report ~3.17.
+    const h = [0.9, 0.3, 0.1];
+    const errors = h.map((hv) => 2.0 * hv * hv);
+    const orders = estimateOrder(errors, h);
+    for (const p of orders) {
+      assert.ok(Math.abs(p - 2.0) < 1e-10, `expected p=2, got ${p}`);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -132,6 +144,20 @@ describe('runConvergenceStudy', () => {
     });
     assert.ok(Math.abs(result.h[1] - 0.3) < 1e-15);
     assert.ok(Math.abs(result.h[2] - 0.1) < 1e-15);
+  });
+
+  test('custom refinement factor 3 reports correct order', () => {
+    // e = 5*h^2 at h = 0.9, 0.3, 0.1: observed order must be 2, which
+    // requires dividing by log(h_prev/h_curr) = log(3), not log(2).
+    const result = runConvergenceStudy({
+      solveFn: (h) => 5.0 * h * h,
+      h0: 0.9,
+      levels: 3,
+      refinementFactor: 3,
+    });
+    for (const p of result.orders) {
+      assert.ok(Math.abs(p - 2.0) < 1e-10, `expected p=2, got ${p}`);
+    }
   });
 
   test('detects O(h^2) from quadratic error function', () => {

@@ -394,8 +394,8 @@ export function makeKeplerEccentric(G = 1.0, M = 1.0, m = 0.001, rPeri = 1.0, e 
  * Three equal masses follow the same figure-8 curve, chasing each other.
  * Initial conditions from the literature (G=1, m=1):
  *   x1 = (0.97000436, -0.24308753), v3 = (-0.93240737, -0.86473146)
- *   Body 1 at (x1, -x1), Body 2 at (0,0), Body 3 at (-x1, x1)
- *   v1 = v2 = v3, v3 = -2*v1
+ *   Body 1 at (x1, y1), Body 2 at (-x1, -y1), Body 3 at (0, 0)
+ *   v1 = v2 = -v3/2 (equivalently v3 = -2*v1)
  */
 export function makeFigure8(G = 1.0) {
   const x1 = 0.97000436;

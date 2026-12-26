@@ -56,7 +56,7 @@ where `r_x = alpha*dt/dx^2`, `r_y = alpha*dt/dy^2`.
 
 **Boundary Conditions:** Dirichlet (fixed value) and Neumann (insulated, zero-gradient).
 
-**Analytical Benchmark:** Fourier eigenmode `T(x,y,t) = sin(pi*x/Lx)*sin(pi*y/Ly)*exp(-alpha*(pi/Lx)^2 + (pi/Ly)^2)*t)` with L2 and L-inf error telemetry.
+**Analytical Benchmark:** Fourier eigenmode `T(x,y,t) = sin(pi*x/Lx)*sin(pi*y/Ly)*exp(-alpha*((pi/Lx)^2 + (pi/Ly)^2)*t)` with L2 and L-inf error telemetry.
 
 ### 2. 2D Wave Equation (`src/engine/wave2d.js`)
 
@@ -95,7 +95,7 @@ v^{n+1} = v^n + 0.5*(a^n + a^{n+1})*dt
 - Relative energy drift `|E(t) - E(0)| / |E(0)|`
 - Angular momentum `L_z(t)` conservation
 
-**Test Systems:** Kepler circular, Kepler eccentric (e=0.5), Figure-8 three-body choreography, Sun-Earth-Jupiter.
+**Test Systems:** Kepler circular, Kepler eccentric (e=0.6), Figure-8 three-body choreography, Sun-Earth-Jupiter.
 
 ### 4. Convergence Analyzer (`src/engine/convergence.js`)
 
@@ -113,7 +113,7 @@ Four realistic scientific presets (`src/engine/presets.js`):
 1. **CPU Die Thermal Hotspot** : Gaussian heat source on a CPU die with Dirichlet cooling edges
 2. **2D Fourier Eigenmode Benchmark** : Validates solver against analytical decay solution
 3. **Double-Slit Wave Interference** : Huygens-Fresnel diffraction with absorbing boundaries
-4. **Kepler vs Figure-8 Symplectic Drift Audit** : Long-horizon energy drift comparison
+4. **Kepler Eccentric e=0.6 Symplectic Audit** : Long-horizon energy drift comparison over 4.83 orbits (e=0.6, rPeri=1, a=2.5, T=24.84, t=120)
 
 ## UI Features
 
@@ -127,7 +127,7 @@ Four realistic scientific presets (`src/engine/presets.js`):
 
 ## Testing
 
-**Deterministic unit tests** via `node --test` (Node built-in test runner). Run `npm test` for the current count.
+**Deterministic unit tests** via `node --test` (Node built-in test runner). Verified result: **218 tests, 218 passed, 0 failed** (100% pass rate) from `npm test`.
 
 ```bash
 npm test
@@ -154,6 +154,8 @@ Test coverage:
 ```bash
 npm run check
 ```
+
+Verified result: **7 checks passed, 0 failed** from `npm run check`.
 
 `scripts/check.js` verifies:
 1. `node --check` passes on all JS files

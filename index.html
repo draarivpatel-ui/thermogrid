@@ -12,7 +12,6 @@
       <span class="brand-icon">TG</span>
       <div>
         <h1>ThermoGrid</h1>
-        <span class="tagline">2D Heat/Diffusion PDE &amp; Symplectic N-Body Workbench</span>
       </div>
     </div>
     <div class="header-actions">
@@ -246,7 +245,7 @@
                 <span class="t-value" id="wave-energy">0</span>
               </div>
               <div class="telemetry-item">
-                <span class="t-label">Energy Drift</span>
+                <span class="t-label" id="wave-drift-label">Energy Drift</span>
                 <span class="t-value" id="wave-drift">0</span>
               </div>
               <div class="telemetry-item">
@@ -300,7 +299,7 @@
               <label>Preset</label>
               <select id="nbody-preset">
                 <option value="custom">Custom</option>
-                <option value="symplectic-drift-audit">Kepler vs Figure-8 Symplectic Drift Audit</option>
+                <option value="symplectic-drift-audit">Kepler Eccentric e=0.6 Symplectic Audit</option>
               </select>
             </div>
 
