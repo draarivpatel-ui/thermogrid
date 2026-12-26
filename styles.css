@@ -19,7 +19,7 @@
   --border-light: #1e2733;
   --text-primary: #e6edf3;
   --text-secondary: #8b98a9;
-  --text-dim: #4a5568;
+  --text-dim: #75879f;
   --accent: #4ec9b0;
   --accent-hover: #6dd5c0;
   --accent-dim: #2d5a52;
@@ -42,16 +42,16 @@
   --border-light: #e0e5ec;
   --text-primary: #1a2332;
   --text-secondary: #5a6672;
-  --text-dim: #9aa5b1;
-  --accent: #0e7c66;
+  --text-dim: #636f7e;
+  --accent: #0d7060;
   --accent-hover: #0a5c4c;
   --accent-dim: #b8e0d8;
   --warning: #8a6d00;
   --error: #c62828;
   --success: #2e7d32;
   --euler: #c62828;
-  --rk4: #8a6d00;
-  --verlet: #0e7c66;
+  --rk4: #806500;
+  --verlet: #0d7060;
   --shadow: rgba(0, 0, 0, 0.08);
 }
 
@@ -199,15 +199,53 @@ body {
   margin-bottom: 12px;
 }
 
-.card-subtitle {
-  font-size: 13px;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  margin-bottom: 16px;
-}
-
 .viz-card { display: flex; flex-direction: column; align-items: center; }
 .viz-card h3 { align-self: flex-start; }
+
+/* ---------- Governing equation reference (inside telemetry, not under h2) ---------- */
+.equation-ref {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-light);
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+/* ---------- Live Physics Verdict Banner ---------- */
+.verdict-banner {
+  max-width: 1400px;
+  margin: 0 auto 20px auto;
+  padding: 14px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.verdict-banner.tone-good { border-left-color: var(--success); }
+.verdict-banner.tone-warn { border-left-color: var(--warning); }
+.verdict-banner.tone-bad { border-left-color: var(--error); }
+.verdict-banner.tone-info { border-left-color: var(--accent); }
+
+.verdict-headline {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.verdict-detail {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
 
 /* ---------- Form Elements ---------- */
 .param-grid {

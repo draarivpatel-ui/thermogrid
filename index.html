@@ -15,7 +15,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <button id="demo-btn" class="btn btn-accent" title="Run guided demo">Guided Demo</button>
+      <button id="demo-btn" class="btn btn-accent" title="Run guided demo">Show me</button>
       <button id="theme-toggle" class="btn btn-icon" title="Toggle theme">
         <span id="theme-icon">Light</span>
       </button>
@@ -31,13 +31,17 @@
 
   <main class="content">
 
+    <div id="verdict-banner" class="verdict-banner tone-info" role="status" aria-live="polite">
+      <span id="verdict-headline" class="verdict-headline">Initializing live physics readout...</span>
+      <span id="verdict-detail" class="verdict-detail"></span>
+    </div>
+
     <!-- ========== HEAT PDE TAB ========== -->
     <section id="tab-heat" class="tab-panel active">
       <div class="panel-grid">
         <div class="controls-column">
           <div class="card">
             <h2>Heat Equation Solver</h2>
-            <p class="card-subtitle">u_t = alpha * (u_xx + u_yy)</p>
 
             <div class="preset-row">
               <label>Preset</label>
@@ -132,6 +136,7 @@
                 <span class="t-value" id="heat-fourier-err">N/A</span>
               </div>
             </div>
+            <div class="equation-ref">u_t = alpha * (u_xx + u_yy)</div>
           </div>
 
           <div class="card">
@@ -172,7 +177,6 @@
         <div class="controls-column">
           <div class="card">
             <h2>Wave Equation Solver</h2>
-            <p class="card-subtitle">u_tt = c^2 * (u_xx + u_yy)</p>
 
             <div class="preset-row">
               <label>Preset</label>
@@ -253,6 +257,7 @@
                 <span class="t-value" id="wave-max">0</span>
               </div>
             </div>
+            <div class="equation-ref">u_tt = c^2 * (u_xx + u_yy)</div>
           </div>
 
           <div class="card">
@@ -293,7 +298,6 @@
         <div class="controls-column">
           <div class="card">
             <h2>Symplectic N-Body Integrator</h2>
-            <p class="card-subtitle">E(t) = K + U,  L_z conservation</p>
 
             <div class="preset-row">
               <label>Preset</label>
@@ -355,6 +359,7 @@
                 <tr><td colspan="4" class="dim">Run comparison to see results</td></tr>
               </tbody>
             </table>
+            <div class="equation-ref">E(t) = K + U, L_z conservation</div>
           </div>
 
           <div class="card">
@@ -387,7 +392,6 @@
         <div class="controls-column">
           <div class="card">
             <h2>Convergence &amp; Error Order Analyzer</h2>
-            <p class="card-subtitle">p = log(e_h / e_{h/2}) / log(2)</p>
 
             <div class="preset-row">
               <label>Study</label>
@@ -420,6 +424,7 @@
             <div id="conv-results" class="conv-results">
               <p class="dim">Run a convergence study to see results.</p>
             </div>
+            <div class="equation-ref">p = log(e_h / e_{h/2}) / log(2)</div>
           </div>
         </div>
 

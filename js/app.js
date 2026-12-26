@@ -17,6 +17,12 @@ import {
 import { estimateOrder } from '../src/engine/convergence.js';
 import { getPreset } from '../src/engine/presets.js';
 import {
+  heatVerdict,
+  waveVerdict,
+  nbodyVerdict,
+  convergenceVerdict,
+} from '../src/takeaway.js';
+import {
   gridToCSV,
   nbodyHistoryToCSV,
   gridToJSON,
@@ -367,8 +373,129 @@ function initTabs() {
       for (const p of panels) {
         p.classList.toggle('active', p.id === `tab-${target}`);
       }
+      updateVerdict();
     });
   }
+}
+
+// ---------------------------------------------------------------------------
+// Live Physics Verdict Banner
+// ---------------------------------------------------------------------------
+
+const verdictState = {
+  heat: { initialHeat: 0, steadyResidual: null },
+  wave: { preset: 'gaussian' },
+  nbody: { orbits: null, systemName: '' },
+  convergence: { study: '', orders: [], expectedOrder: 2 },
+};
+
+function activeTabId() {
+  const active = document.querySelector('.tab.active');
+  return active ? active.dataset.tab : 'heat';
+}
+
+function setVerdictBanner(result) {
+  const banner = document.getElementById('verdict-banner');
+  const headline = document.getElementById('verdict-headline');
+  const detail = document.getElementById('verdict-detail');
+  if (!banner || !headline || !detail) return;
+  banner.classList.remove('tone-good', 'tone-warn', 'tone-bad', 'tone-info');
+  banner.classList.add(`tone-${result.tone}`);
+  headline.textContent = result.headline;
+  detail.textContent = result.detail;
+}
+
+function updateVerdict() {
+  const tab = activeTabId();
+  if (tab === 'heat') updateHeatVerdict();
+  else if (tab === 'wave') updateWaveVerdict();
+  else if (tab === 'nbody') updateNbodyVerdict();
+  else if (tab === 'convergence') updateConvergenceVerdict();
+}
+
+function updateHeatVerdict() {
+  const $ = (id) => document.getElementById(id);
+  const method = $('heat-method').value;
+  const cfg = {
+    nx: parseInt($('heat-nx').value, 10),
+    ny: parseInt($('heat-ny').value, 10),
+    lx: parseFloat($('heat-lx').value),
+    ly: parseFloat($('heat-ly').value),
+    alpha: parseFloat($('heat-alpha').value),
+    dt: parseFloat($('heat-dt').value),
+  };
+  const dx = cfg.lx / (cfg.nx - 1);
+  const dy = cfg.ly / (cfg.ny - 1);
+  const r = cfg.alpha * cfg.dt * (1 / (dx * dx) + 1 / (dy * dy));
+  const stable = r <= 0.5;
+  const boundary = $('heat-boundary').value;
+
+  const s = heatState.solver;
+  const result = heatVerdict({
+    method,
+    r,
+    stable,
+    boundary,
+    peakTemp: s ? s.maxValue() : 0,
+    totalHeat: s ? s.totalHeat() : 0,
+    initialHeat: verdictState.heat.initialHeat,
+    steadyResidual: verdictState.heat.steadyResidual,
+    steps: s ? s.stepCount : 0,
+  });
+  setVerdictBanner(result);
+}
+
+function updateWaveVerdict() {
+  const $ = (id) => document.getElementById(id);
+  const cfg = {
+    nx: parseInt($('wave-nx').value, 10),
+    ny: parseInt($('wave-ny').value, 10),
+    lx: 2.0,
+    ly: 2.0,
+    c: parseFloat($('wave-c').value),
+    dt: parseFloat($('wave-dt').value),
+  };
+  const dx = cfg.lx / (cfg.nx - 1);
+  const dy = cfg.ly / (cfg.ny - 1);
+  const cfl = cfg.c * cfg.dt * Math.sqrt(1 / (dx * dx) + 1 / (dy * dy));
+  const stable = cfl <= 1.0;
+  const boundary = $('wave-boundary').value;
+
+  const s = waveState.solver;
+  const result = waveVerdict({
+    preset: verdictState.wave.preset,
+    c: cfg.c,
+    cfl,
+    stable,
+    boundary,
+    energy: s ? s.computeEnergy() : 0,
+    energyDrift: s ? s.getEnergyDrift() : 0,
+    steps: s ? s.stepCount : 0,
+  });
+  setVerdictBanner(result);
+}
+
+function updateNbodyVerdict() {
+  const sims = Object.entries(nbodyState.sims).map(([name, sim]) => ({
+    name,
+    finalDrift: sim.getFinalEnergyDrift(),
+    maxDrift: sim.getMaxEnergyDrift(),
+  }));
+  const result = nbodyVerdict({
+    system: verdictState.nbody.systemName || 'N-Body system',
+    orbits: verdictState.nbody.orbits,
+    methods: sims,
+  });
+  setVerdictBanner(result);
+}
+
+function updateConvergenceVerdict() {
+  const result = convergenceVerdict({
+    study: verdictState.convergence.study || 'Convergence study',
+    orders: verdictState.convergence.orders,
+    expectedOrder: verdictState.convergence.expectedOrder,
+  });
+  setVerdictBanner(result);
 }
 
 // ---------------------------------------------------------------------------
@@ -417,6 +544,7 @@ function initHeatTab() {
     badge.classList.toggle('unstable', !stable);
     $('heat-r-value').textContent = r.toFixed(6);
     $('heat-r-status').textContent = stable ? 'STABLE' : 'UNSTABLE';
+    updateVerdict();
   }
 
   function updateTelemetry() {
@@ -483,9 +611,12 @@ function initHeatTab() {
 
     heatState.solver = solver;
     heatState.errorHistory = [];
+    verdictState.heat.initialHeat = solver.totalHeat();
+    verdictState.heat.steadyResidual = null;
 
     if (method === 'steady') {
       const result = solver.solveSteadyState(5000, 1e-10);
+      verdictState.heat.steadyResidual = result.residual;
       setStatus(`Steady-state solved in ${result.iterations} iterations, residual=${result.residual.toExponential(3)}`);
     }
 
@@ -499,6 +630,7 @@ function initHeatTab() {
 
     updateStabilityBadge();
     render();
+    updateVerdict();
     setStatus('Heat solver initialized');
   }
 
@@ -519,6 +651,7 @@ function initHeatTab() {
         } catch { /* not Fourier */ }
       }
       render();
+      updateVerdict();
       setStatus(`Stepped to t=${s.time.toExponential(4)}`);
     } catch (err) {
       setStatus(`Error: ${err.message}`);
@@ -531,6 +664,8 @@ function initHeatTab() {
   $('heat-run').addEventListener('click', () => stepSolver(100));
   $('heat-reset').addEventListener('click', initSolver);
   $('heat-colormap').addEventListener('change', render);
+  $('heat-method').addEventListener('change', updateVerdict);
+  $('heat-boundary').addEventListener('change', updateVerdict);
 
   for (const id of ['heat-nx', 'heat-ny', 'heat-lx', 'heat-ly', 'heat-alpha', 'heat-dt']) {
     $(id).addEventListener('input', updateStabilityBadge);
@@ -617,6 +752,7 @@ function initWaveTab() {
     badge.classList.toggle('unstable', !stable);
     $('wave-cfl-value').textContent = cfl.toFixed(6);
     $('wave-cfl-status').textContent = stable ? 'STABLE' : 'UNSTABLE';
+    updateVerdict();
   }
 
   function updateTelemetry() {
@@ -680,13 +816,16 @@ function initWaveTab() {
 
     if (presetId === 'double-slit' || initial === 'doubleslit') {
       solver.setDoubleSlit(0.4, 0.1, 1.0, 0.8);
+      verdictState.wave.preset = 'double-slit';
     } else {
       solver.setGaussianPulse(cfg.lx / 2, cfg.ly / 2, 0.1, 1.0);
+      verdictState.wave.preset = 'gaussian';
     }
 
     waveState.solver = solver;
     updateStabilityBadge();
     render();
+    updateVerdict();
     setStatus('Wave solver initialized');
   }
 
@@ -696,6 +835,7 @@ function initWaveTab() {
     try {
       s.run(n);
       render();
+      updateVerdict();
       setStatus(`Stepped to t=${s.time.toExponential(4)}`);
     } catch (err) {
       setStatus(`Error: ${err.message}`);
@@ -707,6 +847,8 @@ function initWaveTab() {
   $('wave-run').addEventListener('click', () => stepSolver(50));
   $('wave-reset').addEventListener('click', initSolver);
   $('wave-colormap').addEventListener('change', render);
+  $('wave-boundary').addEventListener('change', updateVerdict);
+  $('wave-initial').addEventListener('change', updateVerdict);
 
   for (const id of ['wave-nx', 'wave-ny', 'wave-c', 'wave-dt']) {
     $(id).addEventListener('input', updateStabilityBadge);
@@ -716,6 +858,9 @@ function initWaveTab() {
     const presetId = $('wave-preset').value;
     if (presetId === 'double-slit') {
       $('wave-initial').value = 'doubleslit';
+      verdictState.wave.preset = 'double-slit';
+    } else {
+      verdictState.wave.preset = 'gaussian';
     }
     updateStabilityBadge();
   });
@@ -764,6 +909,27 @@ const METHOD_COLORS = {
   verlet: 'var(--verlet)',
 };
 
+// Orbital period for each preset system (G=1, central mass M=1).
+// Used to express elapsed simulation time as a count of completed orbits.
+function orbitalPeriod(sysId) {
+  switch (sysId) {
+    case 'kepler-circular':
+      // r=1, v=sqrt(GM/r)=1, T = 2*pi*r/v = 2*pi
+      return 2 * Math.PI;
+    case 'kepler-eccentric':
+      // rPeri=1, e=0.6, a = rPeri/(1-e) = 2.5, T = 2*pi*sqrt(a^3/(GM))
+      return 2 * Math.PI * Math.sqrt(Math.pow(2.5, 3));
+    case 'figure8':
+      // Chenciner-Montgomery figure-8 period (G=1, m=1)
+      return 6.32591398;
+    case 'sun-earth-jupiter':
+      // Earth at 1 AU, circular: T = 2*pi
+      return 2 * Math.PI;
+    default:
+      return 0;
+  }
+}
+
 function initNbodyTab() {
   const $ = (id) => document.getElementById(id);
 
@@ -806,10 +972,22 @@ function initNbodyTab() {
         sim.run(dt, steps, recordEvery);
         nbodyState.sims[method] = sim;
       }
+
+      // Compute orbital count and system name for the verdict banner
+      const sysId = $('nbody-system').value;
+      const sysLabel = $('nbody-system').selectedOptions[0]?.textContent || sysId;
+      verdictState.nbody.systemName = sysLabel;
+      const firstSim = Object.values(nbodyState.sims)[0];
+      if (firstSim) {
+        const period = orbitalPeriod(sysId);
+        verdictState.nbody.orbits = period > 0 ? firstSim.system.time / period : null;
+      }
+
       updateDriftTable();
       renderNbodyCanvas();
       renderNbodyPlot();
       renderLegend();
+      updateVerdict();
       setStatus(`Comparison complete: ${methods.join(', ')}`);
     }, 30);
   }
@@ -953,6 +1131,8 @@ function initNbodyTab() {
   $('nbody-run').addEventListener('click', runComparison);
   $('nbody-reset').addEventListener('click', () => {
     nbodyState.sims = {};
+    verdictState.nbody.orbits = null;
+    verdictState.nbody.systemName = '';
     $('nbody-drift-body').innerHTML = '<tr><td colspan="4" class="dim">Run comparison to see results</td></tr>';
     const canvas = $('nbody-canvas');
     const ctx = canvas.getContext('2d');
@@ -961,6 +1141,7 @@ function initNbodyTab() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     clearSVG($('nbody-plot'));
     $('nbody-legend').innerHTML = '';
+    updateVerdict();
     setStatus('N-body reset');
   });
 
@@ -1108,6 +1289,11 @@ function initConvergenceTab() {
     const errors = results.map((r) => r.error);
     const orders = estimateOrder(errors, results.map((r) => r.h));
 
+    // Store for the verdict banner
+    verdictState.convergence.study = title;
+    verdictState.convergence.orders = orders;
+    verdictState.convergence.expectedOrder = expectedOrder;
+
     let html = `<h4>${title}</h4>`;
     html += '<table><thead><tr><th>Level</th><th>h</th><th>Error</th><th>Order p</th><th>Expected</th><th>Match</th></tr></thead><tbody>';
 
@@ -1127,6 +1313,7 @@ function initConvergenceTab() {
     html += '</tbody></table>';
 
     resultsDiv.innerHTML = html;
+    updateVerdict();
   }
 
   function plotConvergence(results) {
@@ -1155,12 +1342,35 @@ function initConvergenceTab() {
 }
 
 // ---------------------------------------------------------------------------
-// Guided Demo
+// Guided Demo ("Show me")
 // ---------------------------------------------------------------------------
 
 function initDemo() {
+  let demoTimers = [];
+  let demoRunId = 0;
+
+  function clearDemoTimers() {
+    for (const t of demoTimers) clearTimeout(t);
+    demoTimers = [];
+  }
+
+  function demoSleep(ms, runId) {
+    return new Promise((resolve) => {
+      const t = setTimeout(() => {
+        if (runId === demoRunId) resolve(true);
+        else resolve(false);
+      }, ms);
+      demoTimers.push(t);
+    });
+  }
+
   document.getElementById('demo-btn').addEventListener('click', async () => {
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    // Cancel any in-flight demo: bump run id and clear all pending timers
+    demoRunId++;
+    const runId = demoRunId;
+    clearDemoTimers();
+
+    const sleep = (ms) => demoSleep(ms, runId);
 
     // --- Tab 1: Heat PDE - Fourier eigenmode benchmark ---
     setStatus('Demo [1/4] Heat: Fourier eigenmode benchmark...');
@@ -1168,11 +1378,11 @@ function initDemo() {
     document.getElementById('heat-preset').value = 'fourier-eigenmode';
     document.getElementById('heat-preset').dispatchEvent(new Event('change'));
     document.getElementById('heat-init').click();
-    await sleep(100);
+    if (!(await sleep(100))) return;
     document.getElementById('heat-run').click();
-    await sleep(200);
+    if (!(await sleep(200))) return;
     document.getElementById('heat-run').click();
-    await sleep(200);
+    if (!(await sleep(200))) return;
 
     // --- Tab 2: Wave PDE - Double-slit diffraction ---
     setStatus('Demo [2/4] Wave: Double-slit diffraction...');
@@ -1180,27 +1390,27 @@ function initDemo() {
     document.getElementById('wave-preset').value = 'double-slit';
     document.getElementById('wave-preset').dispatchEvent(new Event('change'));
     document.getElementById('wave-init').click();
-    await sleep(100);
+    if (!(await sleep(100))) return;
     document.getElementById('wave-run').click();
-    await sleep(200);
+    if (!(await sleep(200))) return;
     document.getElementById('wave-run').click();
-    await sleep(200);
+    if (!(await sleep(200))) return;
 
     // --- Tab 3: N-Body - Symplectic drift audit (eccentric orbit) ---
     setStatus('Demo [3/4] N-Body: Eccentric orbit integrator comparison...');
     document.querySelector('[data-tab="nbody"]').click();
     document.getElementById('nbody-preset').value = 'symplectic-drift-audit';
     document.getElementById('nbody-preset').dispatchEvent(new Event('change'));
-    await sleep(50);
+    if (!(await sleep(50))) return;
     document.getElementById('nbody-run').click();
-    await sleep(500);
+    if (!(await sleep(500))) return;
 
     // --- Tab 4: Convergence Lab - Verlet order verification ---
     setStatus('Demo [4/4] Convergence: Verlet order-of-accuracy study...');
     document.querySelector('[data-tab="convergence"]').click();
     document.getElementById('conv-study').value = 'nbody-verlet';
     document.getElementById('conv-run').click();
-    await sleep(500);
+    if (!(await sleep(500))) return;
 
     setStatus('Demo complete: all 4 tabs exercised. Explore the telemetry, plots, and convergence tables.');
   });
@@ -1218,6 +1428,7 @@ function main() {
   initNbodyTab();
   initConvergenceTab();
   initDemo();
+  updateVerdict();
   setStatus('ThermoGrid ready. All systems offline and deterministic.');
 }
 
